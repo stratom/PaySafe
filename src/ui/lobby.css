@@ -1,0 +1,77 @@
+.lobby-page { max-width: 1192px; margin: 0 auto; padding: 0 36px 24px; }
+.lobby-header { min-height: 80px; display: flex; align-items: center; justify-content: space-between; gap: 20px; border-bottom: 1px solid var(--line); }
+.lobby-header .brand { display: inline-flex; align-items: center; font-size: 27px; letter-spacing: -1.2px; }
+.lobby-header .brand::before { width: 33px; height: 40px; margin-right: 10px; }
+.lobby-user { display: flex; align-items: center; gap: 11px; min-width: 0; }
+.lobby-user .account-avatar { width: 32px; height: 32px; font-size: 12px; flex-shrink: 0; }
+.lobby-user-name { max-width: 180px; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lobby-user .button { margin-left: 9px; font-size: 11px; padding: 10px 13px; min-height: 38px; }
+.lobby-page main { margin: 34px 0 0; }
+.lobby-welcome { margin-bottom: 26px; }
+.lobby-welcome .page-eyebrow { font-size: 9px; letter-spacing: 1.7px; margin-bottom: 10px; }
+.lobby-welcome h1 { font-size: 30px; line-height: 1.25; letter-spacing: -1.1px; overflow-wrap: anywhere; }
+.lobby-welcome p { margin-top: 9px; color: #81728d; font-size: 13px; line-height: 1.6; }
+.lobby-page main > .form-error { margin-bottom: 18px; }
+.lobby-choices { --lobby-gap: 18px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--lobby-gap); align-items: start; }
+.lobby-account, .lobby-businesses { min-width: 0; }
+.lobby-businesses { grid-column: span 2; }
+.lobby-section-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 38px; margin-bottom: 12px; }
+.lobby-section-heading h2 { display: flex; align-items: center; gap: 8px; font-size: 15px; white-space: nowrap; }
+.lobby-section-heading .counter { font-size: 10px; min-width: 21px; text-align: center; }
+.lobby-section-heading .button { padding: 8px 11px; font-size: 11px; min-height: 34px; }
+.lobby-business-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--lobby-gap); }
+.lobby-card { min-width: 0; min-height: 224px; padding: 20px; display: flex; flex-direction: column; align-items: stretch; text-align: left; color: #302438; border-radius: 13px; transition: border-color .15s, box-shadow .15s, transform .15s; }
+.lobby-card:hover { border-color: #de9bc9; box-shadow: 0 5px 18px #57214609; transform: translateY(-2px); }
+.lobby-card:focus-visible, .lobby-header .brand:focus-visible { outline: 2px solid #d91c91; outline-offset: 4px; }
+.lobby-card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px; }
+.lobby-card-top > svg { color: #b39abd; }
+.lobby-card-icon { display: inline-grid; place-items: center; width: 42px; height: 42px; border-radius: 11px; flex-shrink: 0; }
+.lobby-card h3 { font-size: 17px; line-height: 1.45; letter-spacing: -.35px; font-weight: 700; overflow-wrap: anywhere; margin: 0 0 7px; }
+.lobby-card p { color: #897592; font-size: 12px; line-height: 1.6; margin-bottom: 13px; }
+.lobby-card > .badge { align-self: flex-start; font-size: 10px; margin-bottom: 16px; }
+.lobby-card-action { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-top: 14px; font-size: 12px; font-weight: 650; color: #d51a8c; }
+.lobby-card-action svg { flex-shrink: 0; }
+.lobby-account-card { background: linear-gradient(130deg, #fff1fa, #fffafd); border-color: #f0d2e6; }
+.lobby-account-card .lobby-card-action { padding: 11px 12px; margin-top: auto; background: #e21b94; color: white; border-radius: 7px; }
+.lobby-add-card { border-style: dashed; background: #fcfaff; }
+.lobby-add-card > .lobby-card-icon { margin-bottom: 15px; }
+.lobby-hint { display: flex; align-items: center; gap: 9px; margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); font-size: 11px; color: #97839f; line-height: 1.7; }
+.lobby-hint svg { flex-shrink: 0; }
+.lobby-footer { display: flex; justify-content: space-between; gap: 20px; margin-top: 42px; font-size: 10px; color: #b3a3bc; line-height: 1.7; }
+.lobby-footer b { color: #8e769a; }
+@media (max-width: 960px) {
+  .lobby-choices { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .lobby-businesses { grid-column: auto; }
+  .lobby-account-card { min-height: 116px; display: grid; grid-template-columns: 42px minmax(0, 1fr) auto; gap: 0 16px; align-items: center; }
+  .lobby-account-card .lobby-card-top { grid-row: 1 / 3; margin: 0; }
+  .lobby-account-card .lobby-card-top > svg { display: none; }
+  .lobby-account-card h3 { margin: 0; }
+  .lobby-account-card p { grid-column: 2; margin: 4px 0 0; }
+  .lobby-account-card .lobby-card-action { grid-column: 3; grid-row: 1 / 3; align-self: center; margin: 0; }
+}
+@media (max-width: 580px) {
+  .lobby-page { padding: 0 20px 24px; }
+  .lobby-header { min-height: 72px; gap: 12px; }
+  .lobby-header .brand { font-size: 24px; }
+  .lobby-header .brand::before { width: 28px; height: 34px; margin-right: 7px; }
+  .lobby-user { gap: 0; }
+  .lobby-user-name, .lobby-user .account-avatar { display: none; }
+  .lobby-user .button { margin: 0; padding: 9px; font-size: 10px; gap: 6px; }
+  .lobby-page main { margin-top: 25px; }
+  .lobby-welcome { margin-bottom: 19px; }
+  .lobby-welcome h1 { font-size: 27px; }
+  .lobby-welcome p { font-size: 12px; max-width: 290px; }
+  .lobby-section-heading { margin-bottom: 10px; }
+  .lobby-section-heading h2 { font-size: 14px; }
+  .lobby-section-heading .button { padding: 8px; font-size: 10px; gap: 5px; }
+  .lobby-business-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .lobby-card { min-height: 205px; padding: 18px; }
+  .lobby-account-card { min-height: 160px; grid-template-columns: 38px minmax(0, 1fr); gap: 0 12px; }
+  .lobby-account-card .lobby-card-icon { width: 38px; height: 38px; }
+  .lobby-account-card .lobby-card-action { grid-column: 1 / -1; grid-row: 3; margin-top: 15px; }
+  .lobby-card h3 { font-size: 16px; }
+  .lobby-hint { align-items: flex-start; margin-top: 22px; font-size: 10px; }
+  .lobby-hint svg { margin-top: 2px; }
+  .lobby-footer { margin-top: 28px; font-size: 9px; }
+  .lobby-footer > span:last-child { display: none; }
+}

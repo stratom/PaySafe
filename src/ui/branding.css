@@ -1,0 +1,3 @@
+.brand::before { content: ''; display: inline-block; width: 34px; height: 40px; margin-right: 9px; background: transparent url('/paysafe-shield-clean.png') center / contain no-repeat; vertical-align: middle; flex-shrink: 0; }
+.brand { white-space: nowrap; }
+@media (max-width: 600px) { .brand::before { width: 28px; height: 33px; margin-right: 7px; } }

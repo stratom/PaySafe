@@ -1,0 +1,93 @@
+import {test} from 'node:test';
+import {DatabaseSync} from 'node:sqlite';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,resolve,sep,basename} from 'node:path';
+import {postgresFixture} from './helpers/postgres.mjs';
+import {createApplication} from '../src/app/server/index.mjs';
+import {migrate} from '../src/platform/server/migrations.mjs';
+import {postgresConfig} from '../src/platform/server/database.mjs';
+import {importSnapshot,populateBusinesses} from '../src/app/server/data.mjs';
+const origin='http://127.0.0.1:5173',password='Una-Clave-Larga-123';
+const dataset=JSON.parse(await readFile(new URL('../data/initial-businesses.json',import.meta.url),'utf8'));
+async function serve(options) {
+ const app=await createApplication(options);await new Promise(r=>app.server.listen(0,'127.0.0.1',r));
+ const base='http://127.0.0.1:'+app.server.address().port;
+ const client=()=>{let cookie='';return {async call(path,method='GET',body) {
+  const r=await fetch(base+path,{method,headers:{Origin:origin,...(cookie?{Cookie:cookie}:{}),...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+  if(r.headers.get('set-cookie'))cookie=r.headers.get('set-cookie').split(';')[0];return {status:r.status,value:await r.json()};
+ }};};
+ return {...app,client};
+}
+test('PostgreSQL migration, SQLite import and permanent business population preserve ownership and are repeatable',async()=>{
+ const fixture=await postgresFixture();
+ const dir=await mkdtemp(join(tmpdir(),'paysafe-pg-'));
+ let sourceApp,target;
+ try {
+  await migrate(fixture.db);
+  sourceApp=await serve({filename:join(dir,'source.sqlite'),origin,connectionString:''});
+  const owner=sourceApp.client();
+  const user=(await owner.call('/api/auth/register','POST',{name:'Cuenta PG',email:'pg-owner@example.com',password})).value.user;
+  const merchant=(await owner.call('/api/merchants','POST',{name:'Tacos El Güero'})).value.merchantId;
+  const charge=(await owner.call('/api/merchants/'+merchant+'/charges','POST',{customer:'Cliente anterior',concept:'Consumo anterior',phone:'',amountCents:5100,channel:'counter',expiresInMinutes:60})).value.charge;
+  const movement={id:'movement-preserved',chargeId:charge.id,amountCents:2100,receivedAt:new Date().toISOString()};
+  await sourceApp.db.prepare('INSERT INTO payment_movements VALUES ($1,$2,$3,$4)').run(movement.id,merchant,charge.id,JSON.stringify(movement));
+  await owner.call('/api/merchants/'+merchant+'/sharing','POST',{chargeId:charge.id});
+  await sourceApp.close();sourceApp=null;
+  const opts={source:join(dir,'source.sqlite'),backupDirectory:join(dir,'backups')};
+  const preview=await importSnapshot(fixture.db,{...opts,dryRun:true});
+  assert.equal(preview.counts.payment_charges,1);
+  assert.equal(Number((await fixture.db.query('SELECT count(*) AS n FROM access_users')).rows[0].n),0);
+  const imported=await importSnapshot(fixture.db,opts);
+  assert.equal(imported.verified.payment_movements.verified,true);
+  assert.equal((await importSnapshot(fixture.db,opts)).alreadyImported,true);
+  const modifiedSource=new DatabaseSync(opts.source);
+  modifiedSource.prepare("UPDATE access_users SET name='Nombre actualizado en origen'").run();modifiedSource.close();
+  await assert.rejects(importSnapshot(fixture.db,{...opts,dryRun:true}),/destino contiene registros/);
+  const report=await populateBusinesses(fixture.db,{ownerId:user.id,dataset});
+  assert.equal(report.businesses.length,5);
+  assert.equal(report.businesses.find(b=>b.key==='taqueria').merchantId,merchant);
+  assert.equal(report.businesses.find(b=>b.key==='pemex').name,'Gasolinería Pemex');
+  assert.equal(Number((await fixture.db.query('SELECT count(*) AS n FROM merchant_profiles')).rows[0].n),5);
+  assert.equal(Number((await fixture.db.query('SELECT count(*) AS n FROM payment_charges')).rows[0].n),26);
+  assert.equal(Number((await fixture.db.query('SELECT count(*) AS n FROM payment_movements')).rows[0].n),1);
+  assert.equal(Number((await fixture.db.query('SELECT count(*) AS n FROM calendar_appointments')).rows[0].n),10);
+  const changed=await fixture.db.prepare('SELECT settings FROM merchant_profiles WHERE id=$1').get(merchant);
+  await fixture.db.prepare('UPDATE merchant_profiles SET settings=$1 WHERE id=$2').run(JSON.stringify({...JSON.parse(changed.settings),name:'Mi taquería editada'}),merchant);
+  assert.equal((await populateBusinesses(fixture.db,{ownerId:user.id,dataset})).alreadyPopulated,true);
+  assert.equal(JSON.parse((await fixture.db.prepare('SELECT settings FROM merchant_profiles WHERE id=$1').get(merchant)).settings).name,'Mi taquería editada');
+  const previous=process.env.DB_POOL_MAX;process.env.DB_POOL_MAX=String(fixture.poolMax);
+  try {target=await serve({connectionString:fixture.connectionString,schema:fixture.schema,origin});}finally{if(previous===undefined)delete process.env.DB_POOL_MAX;else process.env.DB_POOL_MAX=previous;}
+  const login=target.client();
+  assert.equal((await login.call('/api/auth/login','POST',{email:'pg-owner@example.com',password})).status,200);
+  assert.equal((await login.call('/api/auth/session')).value.merchants.length,5);
+  assert.equal((await login.call('/api/merchants/'+merchant+'/payments')).value.movements[0].amountCents,2100);
+  const stranger=target.client();const strangerUser=(await stranger.call('/api/auth/register','POST',{name:'Otra',email:'another@example.com',password})).value.user;
+  const invalidDataset=structuredClone(dataset);invalidDataset.businesses[4].amounts[4]=1000000;
+  await assert.rejects(populateBusinesses(fixture.db,{ownerId:strangerUser.id,dataset:invalidDataset}),e=>e.status===422);
+  assert.equal((await stranger.call('/api/auth/session')).value.merchants.length,0);
+  assert.equal((await stranger.call('/api/merchants/'+merchant+'/payments')).status,403);
+  assert.equal((await stranger.call('/api/account/charges')).value.length,0);
+  const calendar=(await login.call('/api/merchants/'+merchant+'/calendar')).value;
+  const start=calendar.appointments[0].startAt;
+  const local=calendar.appointments[0];
+  const booking={resourceId:local.resourceId,title:'Reserva concurrente',customer:'Cliente',startLocal:local.startAt.slice(0,10)+'T18:00',durationMinutes:30,kind:'appointment',status:'pending',notes:''};
+  const booked=await Promise.all([login.call('/api/merchants/'+merchant+'/calendar','POST',booking),login.call('/api/merchants/'+merchant+'/calendar','POST',booking)]);
+  assert.deepEqual(booked.map(r=>r.status).sort(),[201,409]);
+  const rules=(await login.call('/api/merchants/'+merchant+'/guardian')).value.rules;
+  await login.call('/api/merchants/'+merchant+'/guardian/rules','PUT',{...rules,reviewAboveCents:100,denyAboveCents:1000000});
+  const draft={customer:'Confirmación',phone:'',concept:'Revisión',amountCents:10000,channel:'counter',expiresInMinutes:60};
+  const first=await login.call('/api/merchants/'+merchant+'/charges','POST',draft);
+  assert.equal(first.status,409);draft.guardianToken=first.value.guardianToken;
+  const confirmed=await Promise.all([login.call('/api/merchants/'+merchant+'/charges','POST',draft),login.call('/api/merchants/'+merchant+'/charges','POST',draft)]);
+  assert.deepEqual(confirmed.map(r=>r.status).sort(),[201,409]);
+  const grants=await fixture.db.query("SELECT has_table_privilege('paysafe_api',$1,'SELECT') AS can_read,has_schema_privilege('paysafe_api',$2,'CREATE') AS can_create",[fixture.schema+'.payment_charges',fixture.schema]);
+  assert.equal(grants.rows[0].can_read,true);assert.equal(grants.rows[0].can_create,false);
+  await assert.rejects(fixture.db.transaction(async()=>{await fixture.db.exec('SET LOCAL ROLE paysafe_api');await fixture.db.exec('CREATE TABLE forbidden_table(id integer)');}),e=>e.code==='42501');
+ }finally{if(sourceApp)await sourceApp.close();if(target)await target.close();await fixture.close();assert(resolve(dir).startsWith(resolve(tmpdir())+sep)&&basename(dir).startsWith('paysafe-pg-'));await rm(dir,{recursive:true,force:true});}
+});
+test('remote PostgreSQL always verifies TLS and schema names cannot inject SQL',()=>{
+ assert.throws(()=>postgresConfig('postgres://user:pass@remote.example/db?sslmode=disable'),/TLS/);
+ const c=postgresConfig('postgres://user:pass@remote.example/db?sslmode=require');assert.equal(c.ssl.rejectUnauthorized,true);assert(!c.connectionString.includes('sslmode'));
+});

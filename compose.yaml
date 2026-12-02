@@ -1,0 +1,42 @@
+name: paysafe
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    init: true
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${DATABASE_URL:?Configura DATABASE_URL con el usuario de ejecución}
+      DB_POOL_MAX: ${DB_POOL_MAX:-5}
+      APP_ORIGIN: https://${APP_DOMAIN:?Configura APP_DOMAIN}
+      API_HOST: 0.0.0.0
+      API_PORT: "3001"
+      TRUST_PROXY: "1"
+    expose: ["3001"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    networks: [backend]
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Configura APP_DOMAIN}
+    ports: ["80:80", "443:443", "443:443/udp"]
+    volumes:
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [backend]
+networks:
+  backend:
+volumes:
+  caddy_data:
+  caddy_config:

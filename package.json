@@ -1,0 +1,52 @@
+{
+  "name": "peysec",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PaySafe collections, movements and merchant workspace with VSA controls",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:web": "vite",
+    "start:api": "node --env-file-if-exists=.env src/app/server/index.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "check": "node scripts/check-vsa.mjs",
+    "check:structure": "node scripts/check-vsa.mjs --structure-only",
+    "check:ci": "node scripts/check-vsa.mjs --ci",
+    "check:watch": "node scripts/watch-vsa.mjs",
+    "spec:review": "node scripts/review-spec.mjs",
+    "test": "node --test tests/architecture.test.mjs tests/product-policy.test.mjs tests/access-api.test.mjs tests/modules-api.test.mjs tests/postgres.test.mjs tests/sql-export.test.mjs && vitest run",
+    "test:e2e": "playwright test",
+    "validate": "npm test && npm run check && npm run build",
+    "db:migrate": "node --env-file-if-exists=.env scripts/data.mjs migrate",
+    "db:runtime-role": "node --env-file-if-exists=.env scripts/data.mjs runtime-role",
+    "data:import": "node --env-file-if-exists=.env scripts/data.mjs import",
+    "data:populate": "node --env-file-if-exists=.env scripts/data.mjs populate",
+    "test:postgres": "node --test tests/postgres.test.mjs",
+    "data:sql": "node scripts/export-supabase.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1",
+    "@electric-sql/pglite-socket": "^0.3.1",
+    "@playwright/test": "^1.65.2",
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.0",
+    "typescript": "5.9.3",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "lucide-react": "^1.85.0",
+    "pg": "^8.23.1",
+    "qrcode.react": "^4.2.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.7"
+  }
+}

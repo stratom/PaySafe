@@ -1,0 +1,15 @@
+{$APP_DOMAIN} {
+  encode zstd gzip
+  handle /api/* {
+    reverse_proxy api:3001 {
+      header_up X-PaySafe-Client-IP {remote_host}
+    }
+  }
+  handle {
+    root * /srv
+    @index path /index.html
+    header @index Cache-Control "no-cache"
+    try_files {path} /index.html
+    file_server
+  }
+}

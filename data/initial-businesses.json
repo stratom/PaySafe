@@ -1,0 +1,70 @@
+{
+  "version": "comercios-v1",
+  "businesses": [
+    {
+      "key": "tianguis",
+      "name": "Tianguis La Plaza",
+      "type": "Tianguis",
+      "concept": "Compra en puesto",
+      "amounts": [
+        50,
+        75,
+        120,
+        150,
+        200
+      ]
+    },
+    {
+      "key": "comida",
+      "name": "Cocina Doña Lupita",
+      "type": "Comida corrida",
+      "concept": "Consumo de comida corrida",
+      "amounts": [
+        80,
+        95,
+        110,
+        120,
+        160
+      ]
+    },
+    {
+      "key": "pemex",
+      "name": "Gasolinería Pemex",
+      "type": "Gasolinería",
+      "concept": "Carga de combustible",
+      "amounts": [
+        200,
+        350,
+        500,
+        750,
+        1000
+      ]
+    },
+    {
+      "key": "elotes",
+      "name": "Elotes La Esquina",
+      "type": "Venta de elotes y esquites",
+      "concept": "Consumo de elotes y esquites",
+      "amounts": [
+        25,
+        35,
+        45,
+        60,
+        90
+      ]
+    },
+    {
+      "key": "taqueria",
+      "name": "Tacos El Güero",
+      "type": "Taquería",
+      "concept": "Consumo en taquería",
+      "amounts": [
+        50,
+        80,
+        120,
+        180,
+        250
+      ]
+    }
+  ]
+}

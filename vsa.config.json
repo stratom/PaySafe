@@ -1,0 +1,19 @@
+{
+  "aliases": { "@/*": ["src/*"] },
+  "publicCompositionEntries": ["index.ts", "index.tsx", "index.js", "module.ts", "module.js", "ui/index.ts", "ui/index.tsx", "ui/index.js", "server/index.ts", "server/index.js", "server/index.mjs"],
+  "moduleImports": {
+    "identity-access": [],
+    "merchant": [],
+    "catalog": ["merchant"],
+    "orders": ["catalog", "merchant", "payments"],
+    "payments": ["fraud-shield"],
+    "whatsapp": ["payments"],
+    "scheduling": ["catalog", "payments", "notifications"],
+    "fraud-shield": [],
+    "customers": ["orders", "payments", "scheduling", "rewards", "invoicing"],
+    "invoicing": ["payments"],
+    "rewards": ["orders", "payments"],
+    "notifications": [],
+    "reporting": ["payments"]
+  }
+}

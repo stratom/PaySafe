@@ -1,0 +1,9 @@
+services:
+  api:
+    environment:
+      PGSSL_CA_FILE: /run/certs/supabase.crt
+    volumes:
+      - type: bind
+        source: ${PGSSL_CA_FILE:?Configura la ruta del certificado CA}
+        target: /run/certs/supabase.crt
+        read_only: true

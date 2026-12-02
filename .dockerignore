@@ -1,0 +1,15 @@
+node_modules
+.cache
+.data
+dist
+test-results
+playwright-report
+.git
+.env
+.env.*
+!.env.example
+*.sqlite*
+*.key
+*.pem
+*.crt
+output

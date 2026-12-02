@@ -1,0 +1,67 @@
+# Cobros y movimientos
+
+## Integración y disponibilidad
+
+Esencial para solicitar cobros y consultar sus movimientos. No depende de orders: una solicitud genérica puede existir sin pedido. App consume ui/index.ts; whatsapp y reporting consumen contracts/index.ts. Sin esta capacidad se detienen las acciones financieras afectadas; conservar históricos y obligaciones pendientes antes de retirarla. La integración bancaria está pendiente.
+
+## Ownership
+
+Charge, ChargeLine y ReceivedPayment; creación/cancelación autorizada en servidor, consulta de saldo y estado, filtros, tarjeta reversible, historial, CSV y comprobante de operación. Contrato de estado versión 2; persistencia actual en SQLite por comercio. Los registros iniciales son soporte de pruebas del dominio; no se cargan en comercios nuevos.
+
+## Reglas
+
+Importes enteros en centavos, positivos y exactos. Un cobro admite varios pagos; se suman por chargeId. Saldo=max(0, solicitado-recibido). Cubierto=Pagado; con abonos=Parcial; sin abonos puede ser Pendiente, Vencido o Cancelado. Un parcial conserva su estado financiero tras vencer y se bloquea la compartición de cobro fuera de vigencia. Pagos cubiertos prevalecen sobre el vencimiento.
+
+Crear valida cliente, concepto, monto, teléfono opcional, canal y vigencia; asigna ID opaco/referencia y selecciona el nuevo registro. Cancelar conserva historial y no se permite con pagos. No hay acción manual para declarar Pagado ni devolución implícita. El historial contiene movimientos individuales, no solicitudes duplicadas.
+
+Tabla/tablero con filtros de texto, canal, estado y periodo; tabla paginada. Tarjeta frente/reverso, renglones/precios cuando existen, WhatsApp verde y dos acciones secundarias en la misma fila. Los QR codifican enlaces web /pay/:token, nunca instrumentos bancarios. El contador procede del vencimiento almacenado.
+
+Movimientos filtra pagos, totaliza el conjunto filtrado, exporta CSV con escape de fórmulas y genera comprobante imprimible no fiscal. La consulta pública obtiene una proyección limitada del servidor; no acredita una liquidación bancaria.
+
+## Proveedor y evolución
+
+No hay conexión PEY activa. Antes de implementarla verificar documentación oficial vigente: instrumento, límites, cuenta y firma. Secretos en servidor; recepción durable de webhooks; deduplicación por evento y movimiento en ámbito de cuenta; registro/asignación y outbox atómicos; conciliación de intentos inciertos. Conservar parciales, excedentes, pagos tardíos y no asignados. Ningún mensaje o captura es evidencia de pago.
+
+## Aceptación
+
+Pruebas de centavos, validación de creación, múltiples pagos/parcial, cancelación con y sin abonos, filtros, zona horaria, validación de estado, referencias duplicadas y pagos huérfanos. Navegador: crear/persistir, detalle reversible, QR, cancelación, historial sin pagos inventados; CSV/comprobante conservan sus casos de uso y requieren movimientos existentes. Las pruebas actuales no verifican contratos de bancos ni de PEY.
+
+## Persistencia y acceso por comercio
+
+La implementación activa usa payment_charges/payment_movements en SQLite mediante server/index.mjs; ya no lee paysafe:v2:payments ni carga registros iniciales al crear comercio. Los datos iniciales del módulo se conservan para pruebas puras de dominio, sin atribuirlos a cuentas nuevas.
+
+API autoriza sesión y membresía en todos los recursos privados, con merchantId resuelto desde la ruta autorizada. Cliente no escribe movimientos ni buyerUserId. Crear admite roles del comercio; cancelar solo owner/admin y sin abonos. Los formularios esperan respuesta del servidor antes de anunciar éxito.
+
+QR de consulta usa publicToken aleatorio, no el ID/folio. Proyección pública muestra solo datos de esa solicitud y sus totales, sin configuración/miembros/otros cobros. /business/:slug crea en servidor con canal y vigencia fijados por comercio. buyerUserId se fija exclusivamente desde la sesión actual; solicitud anónima no se vincula por coincidencias. /account solo consulta solicitudes propias. No se registra ningún pago real en estas operaciones.
+
+Aceptación ampliada: aislamiento por comercio/usuario frente a IDs alterados, rechazo de cancelación por colaborador, solicitud visible entre navegadores, token público de alcance limitado, asociación al comprador autenticado y persistencia tras reinicio.
+
+## Vistas personales de solicitudes y movimientos
+
+El comprador dispone de /account (Mis solicitudes) y /account/movements, usando PersonalCharge y PersonalMovement como contratos públicos. Mis solicitudes incorpora indicadores por composición, filtros de texto/estado/periodo, tabla paginada o tablero, tarjeta de detalle, QR de consulta y compartición manual mediante callback. Sin registros conserva estructura, indicadores en cero y orientación útil. No permite crear/cancelar cobros administrativos ni escribir movimientos.
+
+GET /api/account/charges conserva compatibilidad y añade timeZone del comercio. GET /api/account/movements devuelve únicamente movimientos de solicitudes cuyo buyer_user_id coincide con la sesión, comprobando además coincidencia de merchant_id entre solicitud y movimiento. Parámetros de usuario/comercio del cliente no amplían acceso. La composición añade nombre y zona horaria del comercio, sin configuración bancaria o miembros.
+
+Movimientos personales permite buscar/filtrar, exportar solo las filas filtradas y consultar/imprimir el comprobante no fiscal de un movimiento propio. Los importes corresponden a pagos registrados en solicitudes vinculadas; no se afirma identidad del ordenante bancario. Los controles de exportación se deshabilitan sin datos. No se crean tablas ni se alteran registros existentes.
+
+Aceptación: cuenta vacía con estructura completa, filtros y selección coherentes, navegación desde movimiento a solicitud, CSV y comprobante propios, separación de compradores incluso dentro del mismo comercio y exclusión de movimientos con contexto de comercio inconsistente. El proveedor bancario continúa pendiente; las pruebas de movimientos usan exclusivamente bases aisladas.
+
+## Integración de Guardián y citas
+
+Ambas rutas HTTP de creación de solicitudes pasan por Guardián en composición. El contrato NewChargeInput admite guardianToken opcional para una confirmación de revisión; no altera la validación de centavos. REVIEW no crea el cobro hasta confirmación válida; DENY lo detiene. No se vincula un cobro comercial al vendedor como comprador por ser su actor: ambas identidades se distinguen.
+
+El servidor publica validación de borrador e IDs de compradores asociados para que app coordine citas, sin imports privados desde scheduling. Una cita solo referencia un cobro existente del mismo comercio; reprogramar/atender/cancelar no escribe movimientos. Consulta pública conserva su contrato y dispone de una comprobación Guardián limitada por token.
+
+
+## PostgreSQL y transferencia de datos
+
+Servidor y servicios de persistencia asíncronos. DATABASE_URL selecciona PostgreSQL/Supabase con migraciones previas y esquema privado paysafe; SQLite queda como transición local explícita sin fallback ante fallos remotos. El módulo conserva ownership de sus consultas y publica transfer para inventario, lectura de un respaldo e importación verificada de sus propias tablas. La composición coordina el orden, preservando IDs y relaciones; no se crean endpoints HTTP de carga. El transporte genérico proporciona parámetros y transacciones con una sola conexión. Los documentos existentes se conservan en JSONB y el orden usa record_order. La credencial de ejecución permanece en servidor.
+
+La carga inicial usa los servicios públicos y permisos del propietario; no se ejecuta al iniciar ni sobrescribe ediciones.
+
+Aceptación: regresión de API, PostgreSQL con importación verificada y repetible, preservación de propietarios/contraseñas/movimientos y separación por usuario/comercio. La validación con PostgreSQL embebido se complementa con TEST_DATABASE_URL para concurrencia entre conexiones externas.
+
+
+## Exportación para carga SQL directa
+
+El puerto público transfer incorpora exportRows para entregar únicamente las tablas propias al orquestador administrativo. El paquete SQL se genera desde una copia consistente en PostgreSQL aislado, conserva IDs y relaciones e incluye las mismas migraciones e historial. No se añade una ruta HTTP de exportación. Repetir el mismo archivo no modifica datos posteriores; un esquema PaySafe ajeno o una carga distinta se rechazan sin sobrescribir. Los archivos generados son privados y no forman parte de la interfaz ni del arranque.
