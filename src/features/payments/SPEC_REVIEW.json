@@ -1,10 +1,10 @@
 {
   "kind": "non-behavioral",
-  "reason": "Solo presentación: importe primero y opciones agrupadas; mismos campos y validaciones",
+  "reason": "Solo presentación: el grupo de opciones del formulario se titula Opcional; mismos campos y validaciones",
   "verification": [
     "tsc, vitest y revisión visual"
   ],
-  "sourceSha256": "18e88b0ee8abc98bcb47214088b92e5795c9f0fb976429fff966cd5fb4ebe9b4",
+  "sourceSha256": "309bf26c80c697b5db0123aae4b2703b993a45f52557260e553007e10fa794e7",
   "specSha256": "61b7daf7de7b89f3b37b8b921a7eada114092877b545b39643e11da8154213f6",
-  "contextSha256": "0b27c676ec4c18aa0581f8ea37aa30051901797362de66c73c51700b00bd2391"
+  "contextSha256": "6a9a9d3f9aa995787e0724b34b837b72f4d9676284513b73f22a3c9a3764b1db"
 }

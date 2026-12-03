@@ -117,3 +117,88 @@ input::placeholder, textarea::placeholder { color: #8a7b74; }
   .main-nav::-webkit-scrollbar { display: none; }
   .nav-link { flex: 0 0 auto; }
 }
+
+/* ===== Ajustes tras la revisión de UX/UI y producto ===== */
+
+/* Contraste: textos secundarios que quedaron en #9a8b84 */
+.qr-caption,.cell-secondary,.whatsapp-customer div>span,.phone-label,.column-empty,.app-footer,
+label small,.locked-field,.chart-scale,.chart-bar-date,.guardian-alert-row small,.calendar-free,
+.calendar-outside .calendar-date,.event-cancelled,.lobby-footer{color:var(--muted)}
+.auth-bottom-note{color:var(--muted)!important}
+
+/* Rosa y ámbar como texto: tonos con contraste AA */
+.tone-pink,.receipt-logo,.calendar-today .calendar-date,.calendar-add:hover,
+.filter-tabs button[aria-pressed=true],.filter-tabs button[aria-pressed=true] span,
+.settings-nav nav button[aria-current=page]{color:var(--pink)}
+.pink-text{color:var(--pink)!important}
+.event-in_progress{color:var(--pink);border-left-color:var(--pink)}
+.tone-amber,.result-warning,.guardian-review-note,.event-pending{color:#863f00}
+
+/* Campos con borde visible */
+label input,label select,label textarea{border-color:var(--field);border-radius:10px;background:var(--card)}
+.search-field,.filter-row select,.locked-field{border-color:var(--field)}
+label input::placeholder,label textarea::placeholder,input::placeholder{color:#7a6b64}
+input:focus,select:focus,textarea:focus{border-color:var(--pink);box-shadow:none}
+
+/* Foco visible */
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,
+textarea:focus-visible,summary:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+
+/* Errores en rojo, no en rosa */
+.form-error{color:#c22823;background:#fbe6e4;border-color:#f1b8b3}
+
+/* Textos pequeños y fuentes heredadas */
+.charge-amount small,.personal-share-card>strong small{font-family:inherit;font-size:12px}
+.movement-amount{font-family:inherit}
+
+/* Colores mal asignados por el recoloreo */
+.tone-purple{background:#e4f0fa}
+.dialog{box-shadow:0 20px 100px #281c1b30}
+.dialog::backdrop{background:#281c1b59}
+.segmented button[aria-pressed=true]{color:var(--ink);font-weight:600;box-shadow:0 1px 4px #281c1b14}
+.channel-whatsapp,.sharing-caption{color:var(--muted)}
+.board-selected,.lobby-card:hover,.capability-tabs button[aria-pressed=true]{border-color:var(--pink)}
+.chart-bar{background:var(--pink)}
+
+/* Panel oscuro de acceso */
+.auth-story-footer{color:#9a8b84}
+.auth-story .brand>span:first-child,.auth-story .brand-dot{color:#e2348d}
+
+/* Bloque «Opcional» del formulario como subtítulo discreto */
+.more-options legend{font-size:13px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+
+/* Acciones de la tarjeta de cobro */
+.card-bottom-actions button{font-size:14px}
+
+@media (max-width:600px){
+  /* Avisos por encima de la barra inferior */
+  .toast{bottom:calc(84px + env(safe-area-inset-bottom));z-index:45}
+  .main-content{padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+  .app-footer{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+
+  /* Etiquetas de la barra sin desbordarse */
+  .main-nav:not(.nav-open) .nav-link{white-space:normal;text-align:center;line-height:1.2;min-height:52px}
+
+  /* «Más» se marca cuando la sección activa vive dentro */
+  .topbar:has(.main-nav .nav-link:nth-child(n+4).active) .mobile-menu{color:var(--pink)}
+  .topbar:has(.main-nav .nav-link:nth-child(n+4).active) .mobile-menu svg{background:var(--accent);border-radius:999px;padding:3px 10px;box-sizing:content-box}
+
+  /* Velo detrás de la hoja «Más» */
+  .nav-open{box-shadow:0 0 0 100vmax #281c1b59,0 -12px 40px #281c1b33}
+
+  /* La tarjeta del cobro (compartir) sube antes de la lista */
+  .workspace-grid>.charge-card{order:-1}
+
+  /* «Nuevo cobro» siempre a la mano, flotando sobre la barra */
+  .heading-actions .button.primary{position:fixed;right:16px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:35;width:auto;flex:none;border-radius:999px;padding:12px 22px;box-shadow:0 8px 24px #bb086f55}
+
+  /* Formulario más corto; botón de crear siempre visible */
+  .charge-form>p.muted{display:none}
+  .charge-form>button[type=submit]{position:sticky;bottom:0;z-index:2;box-shadow:0 -8px 16px var(--card)}
+
+  /* Áreas táctiles */
+  .space-controls .icon-button{width:40px;height:40px}
+  .card-bottom-actions button{min-height:44px;padding:8px 4px}
+  .filter-tabs button,.segmented button,.whatsapp-card-actions .button,
+  .lobby-section-heading .button,.lobby-user .button{min-height:40px}
+}
