@@ -1,0 +1,119 @@
+/* Capa visual Pásele «Lona rosa»: solo presentación y acomodo. Se carga al final. */
+:root {
+  --pink: #bb086f;
+  --pink-pressed: #9a065b;
+  --accent: #ffe5f0;
+  --paper: #faf6ee;
+  --card: #fffdfa;
+  --soft: #f2eee6;
+  --ink: #281c1b;
+  --muted: #655752;
+  --line: #e1d9d0;
+  --field: #9a8b84;
+  --green: #197037;
+  background: var(--paper);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+}
+body { background: var(--paper); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #f7a8cf; outline-offset: 2px; }
+
+/* Tipografía */
+h1 { font-weight: 700; letter-spacing: -0.8px; }
+h2 { font-weight: 600; letter-spacing: -0.2px; }
+h3 { font-weight: 600; }
+.brand { font-weight: 800; letter-spacing: -0.8px; }
+.heading-dot, .brand-dot { color: var(--pink); }
+.page-eyebrow { letter-spacing: 1.2px; color: var(--muted); font-weight: 600; }
+
+/* Superficies */
+.card { background: var(--card); border-color: var(--line); border-radius: 16px; box-shadow: 0 1px 2px #281c1b0a; }
+.topbar { background: var(--card); border-bottom-color: var(--line); min-height: 68px; }
+
+/* Navegación */
+.nav-link { font-size: 14px; font-weight: 500; color: var(--muted); border-radius: 10px; padding: 10px 14px; }
+.nav-link:hover { background: var(--soft); }
+.nav-link.active { background: var(--accent); color: var(--pink); font-weight: 600; }
+
+/* Botones */
+.button { border-radius: 12px; min-height: 44px; padding: 10px 16px; font-size: 14px; font-weight: 600; }
+.button.primary { background: var(--pink); color: #fff; box-shadow: 0 4px 14px #bb086f26; }
+.button.primary:hover { background: var(--pink-pressed); }
+.button.secondary { background: var(--card); border-color: var(--field); color: var(--ink); }
+.button.secondary:hover { background: var(--soft); }
+.button.whatsapp { background: var(--pink); color: #fff; }
+.button.whatsapp:hover { background: var(--pink-pressed); }
+.button.danger { background: #c22823; }
+.danger-text { color: #c22823 !important; }
+
+/* Campos */
+input, select, textarea { border-color: var(--field); border-radius: 10px; background: var(--card); color: var(--ink); }
+input::placeholder, textarea::placeholder { color: #8a7b74; }
+.form-stack label, .form-grid label { font-size: 14px; font-weight: 600; color: var(--ink); }
+
+/* Formulario de nuevo cobro: importe primero, opciones agrupadas */
+.charge-form .amount-field input { font-size: 34px; font-weight: 700; letter-spacing: -1px; text-align: center; min-height: 72px; border: 2px solid var(--pink); border-radius: 14px; }
+.charge-form .amount-field { text-align: center; color: var(--muted); }
+.more-options { border: 0; margin: 0; padding: 14px; border-radius: 12px; background: var(--soft); display: grid; gap: 14px; min-width: 0; }
+.more-options legend { float: left; width: 100%; padding: 0; font-size: 14px; font-weight: 600; color: var(--ink); }
+.more-options > * { min-width: 0; }
+
+/* Estados */
+.badge { border-radius: 999px; font-weight: 600; }
+.badge-green { background: #e3f1e7; color: #197037; }
+.badge-amber { background: #ffebce; color: #863f00; }
+.badge-purple { background: #e4f0fa; color: #1666aa; }
+.badge-red { background: #fbe6e4; color: #c22823; }
+.badge-neutral { background: #efebe2; color: #655752; }
+.badge-pink { background: var(--accent); color: var(--pink); }
+
+/* Tabla */
+.data-table th { color: var(--muted); font-weight: 600; background: var(--soft); }
+.data-table tr.selected-row td { background: #fff5f9; }
+.amount, .charge-amount { font-weight: 700; letter-spacing: -0.5px; }
+
+/* Celular: barra inferior con Cobros, Movimientos, WhatsApp y «Más» */
+.mobile-menu-label { display: none; }
+@media (max-width: 600px) {
+  .topbar { position: sticky; top: 0; z-index: 30; min-height: 60px; padding: 10px 16px; }
+  .main-content { padding-bottom: 104px; }
+  .app-footer { padding-bottom: 96px; }
+
+  .main-nav:not(.nav-open) {
+    display: flex; flex-direction: row; gap: 0;
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    background: var(--card); border-top: 1px solid var(--line);
+    padding: 6px 76px calc(8px + env(safe-area-inset-bottom)) 6px;
+  }
+  .main-nav:not(.nav-open) .nav-link { flex: 1; flex-direction: column; justify-content: center; gap: 3px; padding: 6px 2px; font-size: 12px; min-width: 0; background: none; }
+  .main-nav:not(.nav-open) .nav-link.active { color: var(--pink); }
+  .main-nav:not(.nav-open) .nav-link.active svg { background: var(--accent); border-radius: 999px; padding: 3px 10px; box-sizing: content-box; }
+  .main-nav:not(.nav-open) .nav-link:nth-child(n+4) { display: none; }
+
+  .nav-open {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 40;
+    max-height: 80vh; overflow: auto; background: var(--card);
+    border-radius: 20px 20px 0 0; box-shadow: 0 -12px 40px #281c1b33;
+    padding: 18px 14px calc(84px + env(safe-area-inset-bottom));
+  }
+  .nav-open .nav-link { padding: 14px; font-size: 15px; }
+
+  .mobile-menu {
+    position: fixed; right: 6px; bottom: calc(8px + env(safe-area-inset-bottom)); z-index: 41;
+    width: 66px; height: 52px; margin: 0 !important; border: 0; background: transparent;
+    flex-direction: column; gap: 2px; color: var(--muted);
+  }
+  .mobile-menu[aria-expanded="true"] { color: var(--pink); }
+  .mobile-menu-label { display: block; font-size: 12px; font-weight: 500; }
+  .mobile-menu svg { width: 20px; height: 20px; }
+
+  .heading-actions .button.primary { min-height: 52px; font-size: 16px; }
+  .charge-card .button { font-size: 14px; min-height: 48px; }
+}
+
+/* Tableta: la navegación se desliza sin barra de desplazamiento visible */
+@media (max-width: 900px) and (min-width: 601px) {
+  .main-nav { overflow-x: auto; scrollbar-width: none; justify-content: flex-start; }
+  .main-nav::-webkit-scrollbar { display: none; }
+  .nav-link { flex: 0 0 auto; }
+}
