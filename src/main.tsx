@@ -8,6 +8,7 @@ import './ui/personal.css';
 import './ui/capabilities.css';
 import './ui/branding.css';
 import './ui/lobby.css';
+import './ui/theme.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
