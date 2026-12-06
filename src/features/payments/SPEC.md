@@ -2,11 +2,11 @@
 
 ## Integración y disponibilidad
 
-Esencial para solicitar cobros y consultar sus movimientos. No depende de orders: una solicitud genérica puede existir sin pedido. App consume ui/index.ts; whatsapp y reporting consumen contracts/index.ts. Sin esta capacidad se detienen las acciones financieras afectadas; conservar históricos y obligaciones pendientes antes de retirarla. La integración bancaria está pendiente.
+Esencial para solicitar cobros, emitir instrumentos bancarios en `pey` (`api.pey.mx`) y consultar sus movimientos. No depende de orders: una solicitud genérica puede existir sin pedido. App consume ui/index.ts y server/index.mjs; whatsapp y reporting consumen contracts/index.ts. Sin `PEY_API_KEY`, el módulo conserva consulta e historial y rechaza explícitamente (`503`) la emisión de instrumentos bancarios sin simular pagos falsos.
 
 ## Ownership
 
-Charge, ChargeLine y ReceivedPayment; creación/cancelación autorizada en servidor, consulta de saldo y estado, filtros, tarjeta reversible, historial, CSV y comprobante de operación. Contrato de estado versión 2; persistencia actual en SQLite por comercio. Los registros iniciales son soporte de pruebas del dominio; no se cargan en comercios nuevos.
+Charge, ChargeLine, ReceivedPayment, `payment_instruments`, `payment_webhook_events` y `payment_orphan_events`; creación/cancelación autorizada en servidor, emisión de QR CoDi (`POST /codi/qr`), CoDi Push (`POST /codi/pn`) y Payment Links (`POST /payment-link/create`), recepción de webhooks firmados (Standard Webhooks), conciliación (`GET /transaction/api-key`), consulta de saldo y estado, filtros, tarjeta reversible, historial, CSV y comprobante de operación. Contrato de estado versión 2; persistencia dual en SQLite y PostgreSQL (esquema `paysafe`) con migración versionada `20261205000100_pey_engine.sql` y registro en `moduleTransfer`. Los registros iniciales son soporte de pruebas del dominio; no se cargan en comercios nuevos.
 
 ## Reglas
 
@@ -18,13 +18,17 @@ Tabla/tablero con filtros de texto, canal, estado y periodo; tabla paginada. Tar
 
 Movimientos filtra pagos, totaliza el conjunto filtrado, exporta CSV con escape de fórmulas y genera comprobante imprimible no fiscal. La consulta pública obtiene una proyección limitada del servidor; no acredita una liquidación bancaria.
 
-## Proveedor y evolución
+## Proveedor PEY y modo de prueba controlado
 
-No hay conexión PEY activa. Antes de implementarla verificar documentación oficial vigente: instrumento, límites, cuenta y firma. Secretos en servidor; recepción durable de webhooks; deduplicación por evento y movimiento en ámbito de cuenta; registro/asignación y outbox atómicos; conciliación de intentos inciertos. Conservar parciales, excedentes, pagos tardíos y no asignados. Ningún mensaje o captura es evidencia de pago.
+`pey-client.mjs`, `webhook-signature.mjs`, `instruments.mjs` y `reconciliation.mjs` encapsulan la pasarela `pey` dentro de `payments/server/`. Los secretos (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`) permanecen en servidor. Un mismo `Charge` (`payment_charges`) puede emitir múltiples `payment_instruments` (`qr`, `push`, `link`) conservando su ID, referencia y enlace `/pay/:token`, con `num_ref` atómico (secuencia `payment_numref_seq` / `payment_counters`) y concepto sanitizado a 40 caracteres.
+
+`POST /api/webhooks/pey` verifica `webhook-id`, `webhook-timestamp` y `webhook-signature` (Standard Webhooks) sobre el cuerpo crudo, serializa con `db.lock(...)`, aplica doble deduplicación (`event_key` e índice único parcial sobre `(provider, provider_tx_id)`) y asocia únicamente por identificadores inequívocos (`instrumentId`, `chargeId`, `clientReferenceId`, `paymentLinkId`, `codiQrId`, `payableId`, `transactionId` o `num_ref`+importe), sin emparejar únicamente por monto. Pagos no reconocidos o tardíos sobre cobros cancelados/saldados se conservan en `payment_orphan_events`. La conciliación periódica (cada 15 s) y manual consulta `GET /transaction/api-key` ignorando transacciones ajenas.
+
+Con `PEY_TEST_AMOUNT` (ej. `0.01`), Guardián sigue evaluando el importe real del cobro y cada instrumento separa `requested_amount_cents` de `charged_amount_cents`. `PEY_TEST_CREDIT_MODE` (`requested` | `actual`) controla si al confirmarse el cobro de prueba se liquida el importe solicitado marcando el movimiento (`isTestPayment: true`, `providerChargedCents`) y su etiqueta en recibos/UI, o solo los centavos reales cobrados. En producción (`NODE_ENV=production`) el arranque falla si `PEY_TEST_AMOUNT` está definido sin `PEY_ALLOW_TEST_AMOUNT=1`.
 
 ## Aceptación
 
-Pruebas de centavos, validación de creación, múltiples pagos/parcial, cancelación con y sin abonos, filtros, zona horaria, validación de estado, referencias duplicadas y pagos huérfanos. Navegador: crear/persistir, detalle reversible, QR, cancelación, historial sin pagos inventados; CSV/comprobante conservan sus casos de uso y requieren movimientos existentes. Las pruebas actuales no verifican contratos de bancos ni de PEY.
+Pruebas de centavos, validación de creación, múltiples pagos/parcial, cancelación con y sin abonos, filtros, zona horaria, validación de estado, referencias duplicadas, firma Standard Webhooks, idempotencia por `webhook-id` y `provider_tx_id`, aislamiento multi-comercio con `PEY_TEST_AMOUNT=0.01`, conciliación `GET /transaction/api-key`, cobros cancelados con pago tardío y pagos huérfanos en SQLite y PostgreSQL (PGlite). Navegador: crear/persistir, detalle reversible, QR, cancelación, historial sin pagos inventados.
 
 ## Persistencia y acceso por comercio
 

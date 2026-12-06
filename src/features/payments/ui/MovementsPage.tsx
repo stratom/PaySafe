@@ -5,11 +5,13 @@ import { MetricGrid } from '../../../ui/metrics';
 import { money, formatDate } from '../../../ui/format';
 import { downloadCsv } from '../../../platform/download';
 import { inPeriod, balanceAmount, channelLabels, type PaymentsState, type ReceivedPayment } from '../contracts';
+import type { TestAwareMovement } from './instrument-types';
 import { ChannelTag } from './components';
 
 export function Receipt({ state, movement, businessName, timeZone }: { state: PaymentsState; movement: ReceivedPayment; businessName: string; timeZone: string }) {
   const charge = state.charges.find((item) => item.id === movement.chargeId)!;
-  return <><article className="receipt-sheet"><span className="receipt-logo">Pay<span>Safe</span>.</span><div className="receipt-success"><ArrowDownLeft size={22} /></div><h2>Comprobante de pago</h2><p>{businessName}</p><strong className="receipt-amount">{money(movement.amountCents)} <small>MXN</small></strong><Badge tone="green">Pago registrado</Badge><dl>{[['Cliente', charge.customer], ['Concepto', charge.concept], ['Cobro', charge.reference], ['Fecha', formatDate(movement.receivedAt, timeZone)], ['Método', movement.method], ['Referencia', movement.providerReference]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="receipt-disclaimer">Comprobante de operación. No sustituye una factura fiscal.</p></article><button className="button primary full print-actions" onClick={() => window.print()}><Printer size={16} />Imprimir / guardar como PDF</button></>;
+  const typed = movement as TestAwareMovement;
+  return <><article className="receipt-sheet"><span className="receipt-logo">Pay<span>Safe</span>.</span><div className="receipt-success"><ArrowDownLeft size={22} /></div><h2>Comprobante de pago</h2><p>{businessName}</p><strong className="receipt-amount">{money(movement.amountCents)} <small>MXN</small></strong><Badge tone={typed.isTestPayment ? 'amber' : 'green'}>{typed.isTestPayment ? `Prueba PEY (${money(typed.providerChargedCents ?? 1)})` : 'Pago registrado'}</Badge><dl>{[['Cliente', charge.customer], ['Concepto', charge.concept], ['Cobro', charge.reference], ['Fecha', formatDate(movement.receivedAt, timeZone)], ['Método', movement.method], ['Referencia', movement.providerReference]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl><p className="receipt-disclaimer">Comprobante de operación. No sustituye una factura fiscal.</p></article><button className="button primary full print-actions" onClick={() => window.print()}><Printer size={16} />Imprimir / guardar como PDF</button></>;
 }
 export function MovementsPage({ state, businessName, timeZone, onOpenCharge }: { state: PaymentsState; businessName: string; timeZone: string; onOpenCharge: (id: string) => void }) {
   const [query, setQuery] = useState(''); const [channel, setChannel] = useState('all'); const [period, setPeriod] = useState('all');

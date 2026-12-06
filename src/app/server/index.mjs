@@ -4,23 +4,36 @@ import { createServer } from 'node:http';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { openDatabase, transaction } from '../../platform/server/database.mjs';
-import { body, fail, json, limiter } from '../../platform/server/http.mjs';
+import { body, fail, json, limiter, rawBody } from '../../platform/server/http.mjs';
 import { identityService } from '../../features/identity-access/server/index.mjs';
 import { merchantService } from '../../features/merchant/server/index.mjs';
 import { paymentsService } from '../../features/payments/server/index.mjs';
 import { sharingService } from '../../features/whatsapp/server/index.mjs';
 import { balanceAmount } from '../../features/payments/contracts/index.ts';
-export async function createApplication({ filename = resolve('.data/paysafe.sqlite'), origin = 'http://127.0.0.1:5173', secure = false, connectionString = process.env.DATABASE_URL, schema = 'paysafe', trustedProxy = false } = {}) {
+export async function createApplication({ filename = resolve('.data/paysafe.sqlite'), origin = 'http://127.0.0.1:5173', secure = false, connectionString = process.env.DATABASE_URL, schema = 'paysafe', trustedProxy = false, pey = undefined, nodeEnv = process.env.NODE_ENV } = {}) {
     const db = openDatabase(filename, { connectionString, schema });
     try {
     if (connectionString) await db.ready();
     const identity = await identityService(db, { secure });
     const merchants = await merchantService(db);
-    const payments = await paymentsService(db);
+    const payments = await paymentsService(db, { origin, pey, nodeEnv });
     const sharing = await sharingService(db);
     const capabilities = await createCapabilities({ db, identity, merchants, payments, origin });
     const authLimit = limiter(20);
     const writeLimit = limiter(120);
+    const webhookLimit = limiter(600);
+    let closed = false;
+    let reconciling = false;
+    const reconcileInterval = payments.peyStatus().enabled
+        ? setInterval(async () => {
+            if (closed || reconciling) return;
+            reconciling = true;
+            try { await payments.reconcile(); }
+            catch (error) { console.error('Error al conciliar PEY:', error.message); }
+            finally { reconciling = false; }
+        }, 15_000)
+        : null;
+    reconcileInterval?.unref();
     const session = async (user) => ({ user, merchants: user ? await Promise.all((await identity.memberships(user.id)).map(async (member) => ({ ...member, name: (await merchants.context(member.merchantId)).name }))) : [] });
     const clientAddress = (req) => {
         const supplied = req.headers['x-paysafe-client-ip'];
@@ -30,6 +43,12 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
         try {
             const path = new URL(req.url, origin).pathname;
             const method = req.method;
+            if (path === '/api/webhooks/pey' && method === 'POST') {
+                webhookLimit(clientAddress(req));
+                const payloadText = await rawBody(req, 1_048_576);
+                const result = await payments.handlePeyWebhook(payloadText, req.headers);
+                return json(res, result.status, result.body);
+            }
             const write = !['GET', 'HEAD'].includes(method);
             if (write) {
                 if (req.headers.origin !== origin || req.headers['sec-fetch-site'] === 'cross-site')
@@ -71,6 +90,12 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
                 const { merchantId: _merchantId, ...details } = result;
                 return json(res, 200, { ...details, name: merchant.name, timeZone: merchant.timeZone });
             }
+            const publicInstruments = path.match(/^\/api\/public\/charges\/([\w-]{43})\/instruments$/);
+            if (publicInstruments && method === 'POST') {
+                const input = await body(req);
+                const instrument = await payments.issuePublicInstrument(publicInstruments[1], input);
+                return json(res, 201, { instrument, pey: payments.peyStatus() });
+            }
             const publicGuard = path.match(/^\/api\/public\/charges\/([\w-]{43})\/guardian$/);
             if (publicGuard && method === 'GET')
                 return json(res, 200, await capabilities.publicAssessment(publicGuard[1]));
@@ -93,7 +118,7 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
                 const merchantId = await transaction(db, async () => await identity.accept(user, input.token));
                 return json(res, 200, { merchantId, session: await session(user) });
             }
-            const match = path.match(/^\/api\/merchants\/([\w-]+)\/(context|settings|payments|charges|sharing|members|invitations)(?:\/([\w-]+))?(?:\/(cancel))?$/);
+            const match = path.match(/^\/api\/merchants\/([\w-]+)\/(context|settings|payments|charges|instruments|sharing|members|invitations)(?:\/([\w-]+))?(?:\/(cancel|instruments|reconcile))?$/);
             if (match) {
                 const [, merchantId, area, id, action] = match;
                 await identity.requireMember(user.id, merchantId);
@@ -108,12 +133,23 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
                 }
                 if (area === 'payments' && method === 'GET')
                     return json(res, 200, await payments.state(merchantId));
+                if (area === 'instruments' && method === 'GET' && !id && !action)
+                    return json(res, 200, await payments.instruments(merchantId));
                 if (area === 'charges' && method === 'POST') {
                     if (id && action === 'cancel') {
                         await identity.requireMember(user.id, merchantId, ['owner', 'admin']);
                         return json(res, 200, await transaction(db, async () => await payments.cancel(merchantId, id)));
                     }
-                    if (!id) {
+                    if (id && action === 'instruments') {
+                        const instrument = await payments.issueInstrument(merchantId, id, await body(req));
+                        return json(res, 201, { instrument, pey: payments.peyStatus() });
+                    }
+                    if (id && action === 'reconcile') {
+                        await payments.requireCharge(merchantId, id);
+                        const summary = await payments.reconcile({ merchantId, chargeId: id });
+                        return json(res, 200, { ...summary, state: await payments.state(merchantId), ...(await payments.instruments(merchantId, id)) });
+                    }
+                    if (!id && !action) {
                         const input = await body(req);
                         const charge = await capabilities.createCharge(merchantId, input, user.id);
                         return json(res, 201, { charge, state: await payments.state(merchantId) });
@@ -153,6 +189,8 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
     server.requestTimeout = 15000;
     server.headersTimeout = 10000;
     return { server, db, close: async () => {
+        closed = true;
+        if (reconcileInterval) clearInterval(reconcileInterval);
         await new Promise((done, reject) => { server.close((error) => error ? reject(error) : done()); server.closeIdleConnections(); });
         await db.close();
     } };

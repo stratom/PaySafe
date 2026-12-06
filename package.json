@@ -19,7 +19,7 @@
     "check:ci": "node scripts/check-vsa.mjs --ci",
     "check:watch": "node scripts/watch-vsa.mjs",
     "spec:review": "node scripts/review-spec.mjs",
-    "test": "node --test tests/architecture.test.mjs tests/product-policy.test.mjs tests/access-api.test.mjs tests/modules-api.test.mjs tests/postgres.test.mjs tests/sql-export.test.mjs && vitest run",
+    "test": "node --test tests/architecture.test.mjs tests/product-policy.test.mjs tests/access-api.test.mjs tests/modules-api.test.mjs tests/postgres.test.mjs tests/sql-export.test.mjs tests/pey-integration.test.mjs && vitest run",
     "test:e2e": "playwright test",
     "validate": "npm test && npm run check && npm run build",
     "db:migrate": "node --env-file-if-exists=.env scripts/data.mjs migrate",

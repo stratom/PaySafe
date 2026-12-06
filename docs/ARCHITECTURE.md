@@ -36,7 +36,7 @@ Los módulos cliente consultan API y mantienen solo estado de presentación. Cam
 
 ## Evolución e integraciones pendientes
 
-PEY/WhatsApp Business no activos. Verificar contratos oficiales antes de implementar instrumentos, firma, inbox durable, deduplicación por evento/movimiento, conciliación y outbox. Mensaje y pago permanecen independientes. Nunca aceptar movimientos enviados por el navegador como evidencia bancaria.
+PEY (CoDi QR, CoDi Push, Payment Links) se integra dentro de `payments` (`pey-client.mjs`, `webhook-signature.mjs`, `instruments.mjs`, `reconciliation.mjs`) sin añadir dependencias cruzadas ni romper contratos entre módulos. `app/server/index.mjs` exenta únicamente `POST /api/webhooks/pey` del guard CSRF de `Origin` y valida la firma criptográfica Standard Webhooks sobre el `rawBody` antes de delegar en `payments.handlePeyWebhook`. WhatsApp Business automático y correo de verificación/recuperación permanecen pendientes; mensaje y pago siguen independientes y nunca se aceptan movimientos enviados desde el navegador.
 
 Servicio de correo pendiente para verificación y recuperación. No afirmar email verificado ni envío automático de invitaciones. Los enlaces de invitación actuales se comparten directamente y requieren token, cuenta destinataria y vigencia.
 

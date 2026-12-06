@@ -1,0 +1,191 @@
+erDiagram
+  access_invitations {
+    text token_hash PK
+    text merchant_id
+    text email
+    text role
+    bigint expires_at
+    bigint accepted_at
+    bigint record_order
+  }
+  access_memberships {
+    text user_id PK,FK
+    text merchant_id PK
+    text role
+    bigint record_order
+  }
+  access_sessions {
+    text token_hash PK
+    text user_id FK
+    bigint expires_at
+    bigint record_order
+  }
+  access_users {
+    text id PK
+    text name
+    text email UK
+    text salt
+    text password_hash
+    bigint record_order
+  }
+  calendar_appointments {
+    text id PK
+    text merchant_id
+    text buyer_id
+    text resource_id FK
+    text start_at
+    text end_at
+    text status
+    integer version
+    jsonb data
+    bigint record_order
+  }
+  calendar_history {
+    text appointment_id PK
+    integer version PK
+    text changed_at
+    jsonb data
+    bigint record_order
+  }
+  calendar_resources {
+    text id PK
+    text merchant_id
+    jsonb data
+    bigint record_order
+  }
+  data_batches {
+    text batch_key PK
+    text owner_id FK
+    timestamptz created_at
+    jsonb report
+  }
+  data_imports {
+    text source_hash PK
+    timestamptz imported_at
+    jsonb report
+  }
+  direct_loads {
+    text load_id PK
+    timestamptz loaded_at
+    jsonb report
+  }
+  guardian_audit {
+    text id PK
+    text merchant_id
+    text actor_id
+    text action
+    integer rule_version
+    text created_at
+    text details
+    bigint record_order
+  }
+  guardian_challenges {
+    text token_hash PK
+    text merchant_id
+    text actor_id
+    text fingerprint
+    integer rule_version
+    bigint expires_at
+    bigint consumed_at
+    bigint record_order
+  }
+  guardian_reviews {
+    text id PK
+    text merchant_id
+    text charge_id
+    integer rule_version
+    text actor_id
+    text reviewed_at
+    text note
+    bigint record_order
+  }
+  guardian_rules {
+    text merchant_id PK
+    jsonb data
+    bigint record_order
+  }
+  merchant_profiles {
+    text id PK
+    text slug UK
+    jsonb settings
+    bigint record_order
+  }
+  payment_charges {
+    text id PK
+    text merchant_id
+    text buyer_user_id
+    text public_token UK
+    jsonb data
+    bigint record_order
+  }
+  payment_instruments {
+    text id PK
+    text merchant_id
+    text charge_id FK
+    text provider
+    text kind
+    text status
+    text num_ref
+    bigint requested_amount_cents
+    bigint charged_amount_cents
+    integer is_test_amount
+    text pey_id
+    text pey_tx
+    text qr_string
+    text payment_url
+    text phone_last4
+    bigint created_at
+    bigint expires_at
+    bigint paid_at
+    bigint record_order
+  }
+  payment_movements {
+    text id PK
+    text merchant_id
+    text charge_id FK
+    jsonb data
+    bigint record_order
+  }
+  payment_orphan_events {
+    text id PK
+    text provider
+    text provider_tx_id UK
+    text event_type
+    bigint amount_cents
+    text concept
+    bigint received_at
+    jsonb payload
+    text resolved_charge_id FK
+    bigint record_order
+  }
+  payment_webhook_events {
+    text event_key PK
+    text provider
+    text event_type
+    text provider_tx_id
+    text merchant_id
+    text charge_id
+    text instrument_id
+    text outcome
+    jsonb payload
+    bigint received_at
+    bigint record_order
+  }
+  schema_migrations {
+    text version PK
+    text checksum
+    timestamptz applied_at
+  }
+  whatsapp_shares {
+    text merchant_id PK
+    text charge_id PK
+    text shared_at
+    bigint record_order
+  }
+  access_users ||--o{ access_memberships : "FK user_id"
+  access_users ||--o{ access_sessions : "FK user_id"
+  calendar_resources ||--o{ calendar_appointments : "FK resource_id"
+  access_users ||--o{ data_batches : "FK owner_id"
+  payment_charges ||--o{ payment_movements : "FK charge_id"
+  payment_charges ||--o{ payment_instruments : "FK charge_id"
+  payment_charges |o--o{ payment_orphan_events : "FK resolved_charge_id"

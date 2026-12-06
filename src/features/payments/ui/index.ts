@@ -5,4 +5,6 @@ export { useBuyerRequests } from '../buyer-state';
 export { PublicChargePage, BusinessRequestPage } from './BuyerPages';
 export { MovementsPage, Receipt } from './MovementsPage';
 export { ChargeForm, ChargeCard, StatusBadge, ChannelTag } from './components';
+export { CollectPanel } from './CollectPanel';
 export { usePayments } from '../state';
+export type { InstrumentKind, PaymentInstrumentView, PeyStatus, TestAwareMovement } from './instrument-types';

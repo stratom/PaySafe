@@ -11,6 +11,18 @@ export async function body(req) {
   try { const value = JSON.parse(text); if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error(); return value; }
   catch { fail(400, 'Contenido inválido.'); }
 }
+export function rawBody(req, limit = 1_048_576) {
+  const chunks = [];
+  let bytes = 0;
+  return (async () => {
+    for await (const chunk of req) {
+      bytes += chunk.length;
+      if (bytes > limit) fail(413, 'Solicitud demasiado grande.');
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString('utf8');
+  })();
+}
 export function limiter(limit = 60, interval = 60000) {
   const buckets = new Map();
   return (key) => {
