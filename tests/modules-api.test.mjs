@@ -115,3 +115,22 @@ test('personal calendar validates commerce, forced buyer identity and initial pe
     assert.equal((await owner.call(base + '/calendar', 'POST', draft)).status, 201);
   } finally { await app.close(); }
 });
+
+test('charge note is stored for the merchant, validated and never exposed to the buyer or public page', async () => {
+  const app = await setup();
+  try {
+    const owner = await app.account('owner@example.com'); const buyer = await app.account('buyer@example.com'); const id = await app.merchant(owner); const base = `/api/merchants/${id}`;
+    const note = '5 al pastor, sin cebolla.\nEntregar en mesa 4.';
+    const created = await owner.call(base + '/charges', 'POST', { ...input, note: `  ${note}  ` }); assert.equal(created.status, 201);
+    assert.equal(created.value.charge.note, note);
+    assert.equal((await owner.call(base + '/payments')).value.charges.find((item) => item.id === created.value.charge.id).note, note);
+    assert.equal((await owner.call(base + '/charges', 'POST', { ...input, note: 'x'.repeat(501) })).status, 400);
+    assert.equal('note' in (await owner.call(base + '/charges', 'POST', { ...input, note: '   ' })).value.charge, false);
+    const settings = (await owner.call(base + '/settings')).value;
+    const request = await buyer.call(`/api/public/business/${settings.slug}`, 'POST', { ...input, note: 'Nota privada del comercio' }); assert.equal(request.status, 201);
+    assert.equal('note' in (await app.client().call(`/api/public/charges/${request.value.token}`)).value.charge, false);
+    const personal = (await buyer.call('/api/account/charges')).value;
+    assert.equal(personal.length, 1); assert.equal('note' in personal[0].charge, false);
+    assert.equal((await owner.call(base + '/payments')).value.charges.some((item) => item.note === 'Nota privada del comercio'), true);
+  } finally { await app.close(); }
+});

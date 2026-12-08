@@ -22,6 +22,9 @@ describe('cobros y movimientos', () => {
     expect(state.charges).toHaveLength(9); expect(isPaymentsState(next)).toBe(true);
     expect(() => createCharge(state, { ...input, amountCents: 0 }, now)).toThrow();
     expect(() => createCharge(state, { ...input, phone: '123' }, now)).toThrow();
+    expect(createCharge(state, { ...input, note: '  Sin cebolla  ' }, now, 'n1').charges[0].note).toBe('Sin cebolla');
+    expect('note' in createCharge(state, { ...input, note: '   ' }, now, 'n2').charges[0]).toBe(false);
+    expect(() => createCharge(state, { ...input, note: 'x'.repeat(501) }, now)).toThrow('500');
   });
   it('derives partial balance from multiple movements and preserves it after expiry', () => {
     const state = seed(); const charge = state.charges.find((item) => item.id === 'c-10052')!;

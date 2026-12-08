@@ -10,7 +10,7 @@ export interface ReceivedPayment { id: string; chargeId: string; amountCents: nu
 export interface PaymentsState { version: 2; charges: Charge[]; movements: ReceivedPayment[]; selectedId: string | null }
 export interface PersonalCharge { merchantId: string; merchantName: string; timeZone: string; charge: Charge; status: ChargeStatus; balanceCents: number }
 export interface PersonalMovement { merchantId: string; merchantName: string; timeZone: string; charge: Charge; movement: ReceivedPayment }
-export interface NewChargeInput { customer: string; phone: string; concept: string; amountCents: number; channel: ChargeChannel; expiresInMinutes: number; guardianToken?: string }
+export interface NewChargeInput { customer: string; phone: string; concept: string; note?: string; amountCents: number; channel: ChargeChannel; expiresInMinutes: number; guardianToken?: string }
 export const channelLabels: Record<ChargeChannel, string> = { counter: 'Mostrador', whatsapp: 'WhatsApp', 'business-qr': 'QR del negocio' };
 export const statusLabels: Record<ChargeStatus, string> = { pending: 'Pendiente', partial: 'Parcial', paid: 'Pagado', expired: 'Vencido', cancelled: 'Cancelado' };
 export const paidAmount = (charge: Charge, movements: ReceivedPayment[]) => movements.filter((movement) => movement.chargeId === charge.id).reduce((sum, movement) => sum + movement.amountCents, 0);
@@ -30,8 +30,10 @@ export function parseAmount(text: string): number | null {
 }
 export function createCharge(state: PaymentsState, input: NewChargeInput, now = Date.now(), id = crypto.randomUUID()): PaymentsState {
   if (typeof input.customer !== 'string' || !input.customer.trim() || input.customer.length > 80 || typeof input.concept !== 'string' || !input.concept.trim() || input.concept.length > 160 || !Number.isSafeInteger(input.amountCents) || input.amountCents <= 0 || input.amountCents > 999999999 || !Number.isInteger(input.expiresInMinutes) || input.expiresInMinutes < 6 || input.expiresInMinutes > 10080 || !Object.hasOwn(channelLabels, input.channel) || typeof input.phone !== 'string' || (input.phone && !/^\+?\d{10,15}$/.test(input.phone))) throw new Error('Revisa el cliente, concepto, importe, teléfono y vigencia.');
+  if (input.note !== undefined && (typeof input.note !== 'string' || input.note.length > 500)) throw new Error('La nota admite hasta 500 caracteres.');
+  const note = typeof input.note === 'string' ? input.note.trim() : '';
   const next = Math.max(10054, ...state.charges.map((charge) => Number(charge.reference.replace(/\D/g, '')) || 0)) + 1;
-  const charge: Charge = { id, reference: `CB-${next}`, customer: input.customer.trim(), phone: input.phone, concept: input.concept.trim(), amountCents: input.amountCents, channel: input.channel, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + input.expiresInMinutes * 60000).toISOString() };
+  const charge: Charge = { id, reference: `CB-${next}`, customer: input.customer.trim(), phone: input.phone, concept: input.concept.trim(), amountCents: input.amountCents, channel: input.channel, createdAt: new Date(now).toISOString(), expiresAt: new Date(now + input.expiresInMinutes * 60000).toISOString(), ...(note ? { note } : {}) };
   return { ...state, charges: [charge, ...state.charges], selectedId: id };
 }
 export function cancelCharge(state: PaymentsState, id: string, now = Date.now()): PaymentsState {

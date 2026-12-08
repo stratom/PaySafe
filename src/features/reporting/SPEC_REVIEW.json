@@ -1,0 +1,10 @@
+{
+  "kind": "non-behavioral",
+  "reason": "payments/contracts agregó el campo opcional NewChargeInput.note y Charge.note ya existía; reporting no lee ni escribe la nota, y sus cálculos y mensajes no cambian.",
+  "verification": [
+    "Búsqueda sin usos de note en src/features/reporting; npm test (46 pruebas de integración y 24 unitarias) en verde."
+  ],
+  "sourceSha256": "62318eeab9e8d837dc0aabef9e92b4d9957e190876906aec5a71f7ab3d69cd8b",
+  "specSha256": "0712f553532b01d3df54c63fd3dd01338095ebad7c4f229cd23d0c2f0c535df6",
+  "contextSha256": "25ee19c2fdfead428be19c70e429f5cdae4a126235a4f1c528f94ab28ba3fec9"
+}

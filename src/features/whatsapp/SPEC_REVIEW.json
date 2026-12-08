@@ -1,0 +1,10 @@
+{
+  "kind": "non-behavioral",
+  "reason": "payments/contracts agregó el campo opcional NewChargeInput.note y Charge.note ya existía; whatsapp no lee ni escribe la nota, y sus mensajes y registros no cambian.",
+  "verification": [
+    "Búsqueda sin usos de note en src/features/whatsapp; npm test (46 pruebas de integración y 24 unitarias) y Playwright (16 pruebas) en verde."
+  ],
+  "sourceSha256": "8a7e3f19979b8ebb1d2746727d6b3b14bcddbc277bf67be786994820aff7c40d",
+  "specSha256": "ed518209eed50ec3d1cf0ac072e0c4ffaeddaa613c4182846b6d3dd13ff7fb88",
+  "contextSha256": "82701d84e22ab7135b7490e6e618bb8f21b185ca6eb8960d0a0c4db262596340"
+}

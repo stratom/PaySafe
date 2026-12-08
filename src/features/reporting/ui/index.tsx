@@ -21,5 +21,5 @@ export function CollectionMetrics({ state, timeZone, now }: { state: PaymentsSta
     { label: 'Saldo pendiente', value: money(data.outstandingCents), detail: 'Incluye saldos de solicitudes vencidas', Icon: Clock3, tone: 'amber' },
     { label: 'Cobros activos', value: data.activeCount, detail: 'Pendientes y pagos parciales', Icon: CircleDollarSign, tone: 'pink' },
     { label: 'Cobros vencidos', value: data.expiredCount, detail: 'Solicitudes fuera de vigencia sin pagos', Icon: CalendarClock, tone: 'purple' },
-  ]} />;
+  ]} compact />;
 }

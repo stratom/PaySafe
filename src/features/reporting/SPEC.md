@@ -20,6 +20,8 @@ Gráfica por día hasta 31 días, por mes en rangos mayores; accesible mediante 
 
 Comercial recibe únicamente PaymentsState autorizado por membresía; personal combina solicitudes propias y /api/account/movements. No mezclar datos entre usuarios/comercios. Comercios usan su zona; vista personal unifica en America/Mexico_City y lo indica.
 
+En Cobros, CollectionMetrics usa la variante compacta de MetricGrid: cada indicador muestra solo ícono, etiqueta y valor en dos renglones; la descripción se conserva como texto de ayuda (title) y no cambia ningún cálculo. Analítica y las vistas personales conservan la variante completa.
+
 Indicadores personales: vigentes con saldo, saldo pendiente no cancelado incluidas vencidas, solicitudes con abonos/saldo cubierto, vencidas con saldo. Un parcial vencido no cuenta como vigente. Estos indicadores no certifican ingresos/saldo bancario.
 
 ## Aceptación

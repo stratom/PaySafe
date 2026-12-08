@@ -14,6 +14,9 @@ import {
 } from './instruments.mjs';
 import { processNormalizedEvent, reconcilePending } from './reconciliation.mjs';
 
+// La nota del cobro es interna del comercio: las vistas del comprador nunca la incluyen.
+function buyerView({ note: _note, ...charge }) { return charge; }
+
 export async function paymentsService(db, config = {}) {
   if (db.dialect === 'sqlite') {
     await db.exec(`CREATE TABLE IF NOT EXISTS payment_charges (id TEXT PRIMARY KEY,merchant_id TEXT NOT NULL,buyer_user_id TEXT,public_token TEXT NOT NULL UNIQUE,data TEXT NOT NULL);
@@ -121,13 +124,13 @@ export async function paymentsService(db, config = {}) {
     },
     async buyerCharges(userId) {
       return await Promise.all((await db.prepare('SELECT merchant_id AS "merchantId",data FROM payment_charges WHERE buyer_user_id=$1 ORDER BY record_order DESC').all(userId)).map(async (row) => {
-        const charge = JSON.parse(row.data);
+        const charge = buyerView(JSON.parse(row.data));
         const current = await state(row.merchantId);
         return { merchantId: row.merchantId, charge, status: chargeStatus(charge, current.movements), balanceCents: balanceAmount(charge, current.movements) };
       }));
     },
     async buyerMovements(userId) {
-      return (await db.prepare('SELECT c.merchant_id AS "merchantId",c.data AS charge,m.data AS movement FROM payment_movements m JOIN payment_charges c ON c.id=m.charge_id AND c.merchant_id=m.merchant_id WHERE c.buyer_user_id=$1 ORDER BY m.record_order DESC').all(userId)).map((row) => ({ merchantId: row.merchantId, charge: JSON.parse(row.charge), movement: JSON.parse(row.movement) }));
+      return (await db.prepare('SELECT c.merchant_id AS "merchantId",c.data AS charge,m.data AS movement FROM payment_movements m JOIN payment_charges c ON c.id=m.charge_id AND c.merchant_id=m.merchant_id WHERE c.buyer_user_id=$1 ORDER BY m.record_order DESC').all(userId)).map((row) => ({ merchantId: row.merchantId, charge: buyerView(JSON.parse(row.charge)), movement: JSON.parse(row.movement) }));
     },
     async publicCharge(token) {
       const row = await db.prepare('SELECT merchant_id AS "merchantId",data FROM payment_charges WHERE public_token=$1').get(token);
