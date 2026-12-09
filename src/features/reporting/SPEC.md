@@ -27,3 +27,7 @@ Indicadores personales: vigentes con saldo, saldo pendiente no cancelado incluid
 ## Aceptación
 
 Sumas exactas de parciales y múltiples pagos, cancelaciones, periodo de movimiento distinto a creación, filtro de canal y cero registros. Navegador: filtros, gráfico/tabla, CSV, nombre Analítica, redirección legada y separación personal/comercial. No hay proyección de datos bancarios externos o conciliación nueva.
+
+## Diseño de página
+
+Analítica: título solo para lectores de pantalla; Exportar datos pasa al final de la barra «Resumen de actividad», junto a canal y periodo. Los indicadores usan la variante compacta de una línea (ahora predeterminada en `MetricGrid`).

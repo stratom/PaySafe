@@ -1,6 +1,6 @@
-import { guardianService } from '../../features/fraud-shield/server/index.mjs';
+import { guardianService, failedAttempts } from '../../features/fraud-shield/server/index.mjs';
 import { schedulingService } from '../../features/scheduling/server/index.mjs';
-import { classifyLink } from '../../features/fraud-shield/contracts/index.ts';
+import { classifyLink, isCodiPayload, qrDecision, unknownQr, notCodiQr, unavailableQr } from '../../features/fraud-shield/contracts/index.ts';
 import { balanceAmount, chargeStatus, paidAmount } from '../../features/payments/contracts/index.ts';
 import { transaction } from '../../platform/server/database.mjs';
 import { body, fail, json } from '../../platform/server/http.mjs';
@@ -55,7 +55,44 @@ export async function createCapabilities({ db, identity, merchants, payments, or
             fail(400, 'El cobro no pertenece a la cuenta seleccionada.');
         return buyerId || assigned || null;
     }
+    const codeFailures = failedAttempts(5, 15 * 60_000);
+    // Verificar QR (Guardián fase 2): solo lectura, coincidencia exacta y respuesta idéntica para
+    // "referencia inexistente" y "código incorrecto".
+    async function verifyQr(input) {
+        if (!input || typeof input !== 'object' || Array.isArray(input))
+            fail(400, 'Envía el QR o la referencia y el código.');
+        const byQr = typeof input.qr === 'string';
+        if (!byQr && (typeof input.reference !== 'string' || typeof input.code !== 'string'))
+            fail(400, 'Envía el QR o la referencia y el código.');
+        if (byQr) {
+            const text = input.qr.trim();
+            if (!text || text.length > 4096) fail(400, 'Pega el contenido completo del QR.');
+            if (!isCodiPayload(text)) return notCodiQr;
+        }
+        const attemptKey = byQr ? '' : input.reference.trim().toUpperCase().replace(/\s+/g, '').slice(0, 24);
+        if (!byQr && codeFailures.blocked(attemptKey))
+            fail(429, 'Demasiados intentos con esta referencia. Espera 15 minutos.');
+        try {
+            const found = await payments.lookupQr(byQr ? { qr: input.qr } : { reference: input.reference, code: input.code });
+            if (!found) {
+                if (!byQr) codeFailures.fail(attemptKey);
+                return unknownQr;
+            }
+            const merchant = await merchants.context(found.merchantId);
+            return qrDecision(found, merchant.name);
+        } catch (error) {
+            console.error('Guardián: no se pudo verificar un QR:', error.message);
+            return unavailableQr;
+        }
+    }
+    async function checkLink(input) {
+        if (typeof input?.url !== 'string' || !input.url.trim() || input.url.length > 2048)
+            fail(400, 'Pega un enlace de hasta 2,048 caracteres.');
+        return await linkAssessment(input.url.trim());
+    }
     return {
+        verifyQr,
+        checkLink,
         ensureMerchant: async (id) => await calendar.ensurePrimary(id),
         publicAssessment: async (token) => await linkAssessment(`${origin}/pay/${token}`),
         async createCharge(merchantId, input, userId = null, buyerId = null) {

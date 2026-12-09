@@ -25,6 +25,8 @@ export interface PaymentInstrumentView {
   createdAt: number;
   expiresAt: number;
   paidAt: number | null;
+  /** Código corto para verificar el QR en Guardián (solo instrumentos qr). */
+  verifyCode: string | null;
 }
 
 export type TestAwareMovement = ReceivedPayment & {

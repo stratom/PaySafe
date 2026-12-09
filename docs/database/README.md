@@ -1,8 +1,12 @@
 # Base de datos de PaySafe
 
-Referencia técnica para compartir y consultar con personas o herramientas de IA. Estructura verificada en Supabase el **5 de diciembre de 2026**: PostgreSQL, esquema `paysafe`, **22 tablas**, **7 claves foráneas** y **12 índices adicionales** a los asociados a restricciones.
+Referencia técnica para compartir y consultar con personas o herramientas de IA. Estructura verificada en Supabase el **9 de diciembre de 2026**: PostgreSQL, esquema `paysafe`, **25 tablas**, **9 claves foráneas** y **18 índices adicionales** a los asociados a restricciones.
 
 Las tablas `payment_instruments`, `payment_webhook_events` y `payment_orphan_events`, y la secuencia `payment_numref_seq`, provienen de la migración [`20261205000100_pey_engine.sql`](../../supabase/migrations/20261205000100_pey_engine.sql), aplicada con `npm run db:migrate` el 5 de diciembre de 2026.
+
+La migración [`20261208000100_guardian_qr.sql`](../../supabase/migrations/20261208000100_guardian_qr.sql) (Guardián: `qr_hash`, `verify_code` y sus 2 índices en `payment_instruments`, ver [propuesta](../guardian.md)) se aplicó el 8 de diciembre de 2026.
+
+La migración [`20261209000100_chat_orders.sql`](../../supabase/migrations/20261209000100_chat_orders.sql) agrega `chat_conversations`, `chat_orders` y `chat_messages` (Pedidos por chat, ver [spec](../../src/features/orders/SPEC.md)), con 2 claves foráneas y 4 índices. Se aplicó el 9 de diciembre de 2026; desde entonces el esquema tiene **25 tablas**, **9 claves foráneas** y **18 índices adicionales**.
 
 ## Archivos y alcance
 
@@ -24,6 +28,7 @@ Comparte esta carpeta completa. Para análisis técnico, lee primero este docume
 | `merchant` | `merchant_profiles` | Perfil, identificador público y configuración del comercio |
 | `payments` | `payment_charges`, `payment_movements`, `payment_instruments`, `payment_webhook_events`, `payment_orphan_events` | Solicitudes de cobro, vínculo con comprador, movimientos, instrumentos PEY (QR CoDi, Push, Link), buzón idempotente de webhooks y pagos no emparejados |
 | `whatsapp` | `whatsapp_shares` | Registro de compartición manual de cobros |
+| `orders` | `chat_conversations`, `chat_orders`, `chat_messages` | Pedidos por chat: una conversación por cliente y comercio, pedidos con su cobro vinculado y mensajes |
 | `fraud-shield` | `guardian_rules`, `guardian_audit`, `guardian_reviews`, `guardian_challenges` | Reglas locales de Guardián, auditoría, revisiones y confirmaciones |
 | `scheduling` | `calendar_resources`, `calendar_appointments`, `calendar_history` | Recursos, citas e historial versionado |
 | Plataforma/composición | `schema_migrations`, `data_imports`, `data_batches`, `direct_loads` | Historial técnico de migraciones, importaciones y cargas |
@@ -41,6 +46,8 @@ Comparte esta carpeta completa. Para análisis técnico, lee primero este docume
 | `payment_orphan_events.resolved_charge_id` | `payment_charges.id` | Opcional: un pago huérfano puede asignarse después a un cobro |
 | `calendar_appointments.resource_id` | `calendar_resources.id` | Un recurso puede tener cero o más citas |
 | `data_batches.owner_id` | `access_users.id` | Un usuario puede tener cero o más registros de lote |
+| `chat_orders.conversation_id` | `chat_conversations.id` | Una conversación puede tener cero o más pedidos |
+| `chat_messages.conversation_id` | `chat_conversations.id` | Una conversación puede tener cero o más mensajes |
 
 Las siete FK usan referencias por ID; no son claves compuestas con `merchant_id`. La coincidencia de comercio y la autorización se comprueban en los flujos de la API. Las FK no declaran `ON DELETE CASCADE`.
 
@@ -68,6 +75,7 @@ Las siete FK usan referencias por ID; no son claves compuestas con `merchant_id`
 - `guardian_rules.data` guarda reglas; `calendar_resources.data`, datos del recurso; `calendar_appointments.data` y `calendar_history.data`, snapshots del calendario. `report` conserva informes técnicos de carga.
 - Las tablas PEY usan columnas explícitas en lugar de JSONB para los datos que se emparejan o deduplican: `pey_id`, `pey_tx`, `num_ref`, `provider_tx_id` y `event_key`. Los importes son centavos enteros: `requested_amount_cents` es lo que debe el cliente y `charged_amount_cents` lo que se pidió a PEY (difieren solo con `PEY_TEST_AMOUNT`, marcado con `is_test_amount = 1`). `payload` guarda el aviso recibido, sin secretos. Los tiempos `created_at`, `expires_at`, `paid_at` y `received_at` son BIGINT en milisegundos.
 - Idempotencia de webhooks: `payment_webhook_events.event_key` (webhook-id o identificador de transacción) impide procesar dos veces el mismo aviso, y el índice único parcial `webhook_events_by_provider_tx` impide registrar dos veces como `paid` la misma transacción PEY, aunque llegue por otro aviso o por conciliación. `payment_orphan_events.provider_tx_id` es único por la misma razón.
+- `payment_instruments.qr_hash` es la huella SHA-256 del QR CoDi emitido (única) y `verify_code` el código corto aleatorio que se muestra junto al QR; solo los instrumentos `qr` los tienen.
 - `payment_numref_seq` genera la referencia numérica CoDi (`num_ref`) entre 1000 y 9999999 y reinicia al llegar al máximo.
 - La estructura interna y las reglas actuales de cada documento JSONB se consultan en los contratos y `SPEC.md` del [módulo propietario](../../src/features). Esta carpeta no duplica esas especificaciones.
 
@@ -221,6 +229,8 @@ erDiagram
     bigint expires_at
     bigint paid_at
     bigint record_order
+    text qr_hash UK
+    text verify_code
   }
   payment_movements {
     text id PK
@@ -265,6 +275,43 @@ erDiagram
     text shared_at
     bigint record_order
   }
+  chat_conversations {
+    text id PK
+    text merchant_id UK
+    text buyer_user_id UK
+    text buyer_name
+    bigint created_at
+    bigint last_message_at
+    bigint buyer_read_cursor
+    bigint merchant_read_cursor
+    bigint record_order
+  }
+  chat_orders {
+    text id PK
+    text merchant_id
+    text conversation_id FK
+    text buyer_user_id
+    text status
+    text description
+    bigint amount_cents
+    text charge_id UK
+    bigint created_at
+    bigint decided_at
+    text decided_by
+    bigint record_order
+  }
+  chat_messages {
+    text id PK
+    text conversation_id FK
+    text merchant_id
+    text sender
+    text sender_user_id
+    text kind
+    text body
+    text order_id
+    bigint created_at
+    bigint record_order
+  }
   access_users ||--o{ access_memberships : "FK user_id"
   access_users ||--o{ access_sessions : "FK user_id"
   calendar_resources ||--o{ calendar_appointments : "FK resource_id"
@@ -272,6 +319,8 @@ erDiagram
   payment_charges ||--o{ payment_movements : "FK charge_id"
   payment_charges ||--o{ payment_instruments : "FK charge_id"
   payment_charges |o--o{ payment_orphan_events : "FK resolved_charge_id"
+  chat_conversations ||--o{ chat_orders : "FK conversation_id"
+  chat_conversations ||--o{ chat_messages : "FK conversation_id"
 ```
 <!-- physical-schema:end -->
 

@@ -73,5 +73,18 @@ export async function guardianService(db) {
         },
     };
 }
+/** Intentos fallidos por clave (p. ej. referencia) en una ventana; solo cuentan los fallos (docs/guardian.md §6.3). */
+export function failedAttempts(limit = 5, windowMs = 15 * 60_000) {
+    const buckets = new Map();
+    const current = (key, now) => { const entry = buckets.get(key); return entry && entry.until > now ? entry : null; };
+    return {
+        blocked(key, now = Date.now()) { return (current(key, now)?.count ?? 0) >= limit; },
+        fail(key, now = Date.now()) {
+            if (buckets.size > 5000) for (const [id, entry] of buckets) if (entry.until <= now) buckets.delete(id);
+            const entry = current(key, now) ?? { count: 0, until: now + windowMs };
+            entry.count++; buckets.set(key, entry);
+        },
+    };
+}
 import { moduleTransfer } from '../../../platform/server/transfer.mjs';
 export const transfer = moduleTransfer(["guardian_rules","guardian_audit","guardian_reviews","guardian_challenges"]);

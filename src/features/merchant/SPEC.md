@@ -45,3 +45,11 @@ Aceptación: regresión de API, PostgreSQL con importación verificada y repetib
 ## Exportación para carga SQL directa
 
 El puerto público transfer incorpora exportRows para entregar únicamente las tablas propias al orquestador administrativo. El paquete SQL se genera desde una copia consistente en PostgreSQL aislado, conserva IDs y relaciones e incluye las mismas migraciones e historial. No se añade una ruta HTTP de exportación. Repetir el mismo archivo no modifica datos posteriores; un esquema PaySafe ajeno o una carga distinta se rechazan sin sobrescribir. Los archivos generados son privados y no forman parte de la interfaz ni del arranque.
+
+## Diseño de página
+
+Configuración: La página usa la cabecera compartida `PageTop` (`src/ui/page-top.tsx`): el título queda solo para lectores de pantalla, sin antetítulo ni descripción; los indicadores compactos (icono, etiqueta y valor en una línea, detalle como título emergente) y las acciones de la página comparten una sola fila. Descartar y Guardar cambios quedan en esa fila, alineados a la derecha.
+
+## Directorio
+
+`directory({ ids } | { query })` devuelve solo nombre y slug (lo mismo que la página pública `/business/:slug`) para iniciar chats de Pedidos: por ids o por coincidencia de nombre/slug sin acentos, con límite.

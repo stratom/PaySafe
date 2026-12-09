@@ -25,6 +25,7 @@ test('Guardián rules enforce explicit amount confirmation and keep a review aud
   const id = await provision(page); const nav = page.getByRole('navigation', { name: 'Navegación principal' });
   await nav.getByRole('link', { name: 'Guardián', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Guardián.' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Enlace' }).click();
   await page.getByRole('textbox', { name: 'Enlace de la solicitud o comercio' }).fill('https://external.invalid/payment');
   await page.getByRole('button', { name: 'Verificar enlace', exact: true }).click(); await expect(page.getByRole('status')).toContainText('El enlace no pertenece a este PaySafe');
   await page.getByRole('button', { name: 'Reglas', exact: true }).click();

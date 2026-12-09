@@ -22,9 +22,15 @@ Movimientos filtra pagos, totaliza el conjunto filtrado, exporta CSV con escape 
 
 `pey-client.mjs`, `webhook-signature.mjs`, `instruments.mjs` y `reconciliation.mjs` encapsulan la pasarela `pey` dentro de `payments/server/`. Los secretos (`PEY_API_KEY`, `PEY_WEBHOOK_SECRET`) permanecen en servidor. Un mismo `Charge` (`payment_charges`) puede emitir múltiples `payment_instruments` (`qr`, `push`, `link`) conservando su ID, referencia y enlace `/pay/:token`, con `num_ref` atómico (secuencia `payment_numref_seq` / `payment_counters`) y concepto sanitizado a 40 caracteres.
 
-`POST /api/webhooks/pey` verifica `webhook-id`, `webhook-timestamp` y `webhook-signature` (Standard Webhooks) sobre el cuerpo crudo, serializa con `db.lock(...)`, aplica doble deduplicación (`event_key` e índice único parcial sobre `(provider, provider_tx_id)`) y asocia únicamente por identificadores inequívocos (`instrumentId`, `chargeId`, `clientReferenceId`, `paymentLinkId`, `codiQrId`, `payableId`, `transactionId` o `num_ref`+importe), sin emparejar únicamente por monto. Pagos no reconocidos o tardíos sobre cobros cancelados/saldados se conservan en `payment_orphan_events`. La conciliación periódica (cada 15 s) y manual consulta `GET /transaction/api-key` ignorando transacciones ajenas.
+`POST /api/webhooks/pey` responde 503 sin procesar nada si `PEY_WEBHOOK_SECRET` no está configurado (los ids de instrumento son públicos; un evento sin firma no prueba nada) y, con secreto, verifica `webhook-id`, `webhook-timestamp` y `webhook-signature` (Standard Webhooks) sobre el cuerpo crudo, serializa con `db.lock(...)`, aplica doble deduplicación (`event_key` e índice único parcial sobre `(provider, provider_tx_id)`) y asocia únicamente por identificadores inequívocos (`instrumentId`, `chargeId`, `clientReferenceId`, `paymentLinkId`, `codiQrId`, `payableId`, `transactionId` o `num_ref`+importe), sin emparejar únicamente por monto. Pagos no reconocidos o tardíos sobre cobros cancelados/saldados se conservan en `payment_orphan_events`. La conciliación periódica (cada 15 s) y manual consulta `GET /transaction/api-key` ignorando transacciones ajenas.
 
 Con `PEY_TEST_AMOUNT` (ej. `0.01`), Guardián sigue evaluando el importe real del cobro y cada instrumento separa `requested_amount_cents` de `charged_amount_cents`. `PEY_TEST_CREDIT_MODE` (`requested` | `actual`) controla si al confirmarse el cobro de prueba se liquida el importe solicitado marcando el movimiento (`isTestPayment: true`, `providerChargedCents`) y su etiqueta en recibos/UI, o solo los centavos reales cobrados. En producción (`NODE_ENV=production`) el arranque falla si `PEY_TEST_AMOUNT` está definido sin `PEY_ALLOW_TEST_AMOUNT=1`.
+
+## Verificación de QR emitidos (Guardián, fase 1)
+
+Cada instrumento `qr` guarda `qr_hash` (SHA-256 del contenido exacto emitido por PEY, sin espacios externos; índice único) y `verify_code` (6 caracteres aleatorios en Base32 de Crockford, sin I/L/O/U). Ambos se calculan al emitir; los QR anteriores se completan al arrancar de forma idempotente. Push y Link no los llevan. El código se muestra junto al QR CoDi dentro del sello «Protegido por Guardián» (`src/ui/qr-seal.tsx`, compartido y presentacional) como «{referencia} · {código en dos grupos}», con enlace a `/verificar?ref=…&code=…`: versión compacta en la tarjeta y el panel Cobrar, versión con instrucción en /pay/:token. La huella nunca sale del servidor.
+
+`lookupQr` reconoce un QR propio por contenido exacto o por referencia + código (normaliza mayúsculas, espacios, guiones, O→0 e I/L→1) y devuelve solo: método, comercio, instrumento, referencia, importe, saldo, importe cobrado al proveedor, marca de prueba, estado del instrumento (un `pending` vencido se reporta `expired`), estado del cobro y vigencia. Sin coincidencia única devuelve null; nunca aproxima por monto ni texto. No incluye cliente, teléfono, nota, token público ni IDs de PEY, y no modifica datos. La decisión mostrada al cliente pertenece a Guardián (docs/guardian.md).
 
 ## Aceptación
 
@@ -69,3 +75,13 @@ Aceptación: regresión de API, PostgreSQL con importación verificada y repetib
 ## Exportación para carga SQL directa
 
 El puerto público transfer incorpora exportRows para entregar únicamente las tablas propias al orquestador administrativo. El paquete SQL se genera desde una copia consistente en PostgreSQL aislado, conserva IDs y relaciones e incluye las mismas migraciones e historial. No se añade una ruta HTTP de exportación. Repetir el mismo archivo no modifica datos posteriores; un esquema PaySafe ajeno o una carga distinta se rechazan sin sobrescribir. Los archivos generados son privados y no forman parte de la interfaz ni del arranque.
+
+## Diseño de página
+
+Movimientos (comercio y personal): La página usa la cabecera compartida `PageTop` (`src/ui/page-top.tsx`): el título queda solo para lectores de pantalla, sin antetítulo ni descripción; los indicadores compactos (icono, etiqueta y valor en una línea, detalle como título emergente) y las acciones de la página comparten una sola fila. Exportar CSV queda en esa fila. Mis solicitudes sigue el patrón de Cobros: indicadores arriba, Actualizar como botón de icono junto a Tabla/Tablero y el aviso «Tu próxima solicitud empieza con un enlace» al final de la página.
+
+## Pedidos por chat
+
+Canal `chat` («Chat WhatsApp») para cobros enviados al chat interno (al aprobar un pedido o como cobro directo) (src/features/orders/SPEC.md). `payments.onPaid(listener)` avisa a los suscriptores cuando un webhook verificado o la conciliación registran un pago; un error del suscriptor se registra y no afecta el pago.
+
+`ChargeForm` acepta `defaults` (cliente, concepto, nota) y, con `fixedChannel="chat"`, muestra el canal «Chat WhatsApp»; la app lo reutiliza junto con `ChargeCard` en el panel del chat.

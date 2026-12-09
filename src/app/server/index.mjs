@@ -1,4 +1,5 @@
 import { createCapabilities } from './capabilities.mjs';
+import { createChat } from './chat.mjs';
 import { isIP } from 'node:net';
 import { createServer } from 'node:http';
 import { resolve } from 'node:path';
@@ -19,9 +20,12 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
     const payments = await paymentsService(db, { origin, pey, nodeEnv });
     const sharing = await sharingService(db);
     const capabilities = await createCapabilities({ db, identity, merchants, payments, origin });
-    const authLimit = limiter(20);
+    const chat = await createChat({ db, identity, merchants, payments, capabilities });
+    // 20 intentos de acceso por minuto e IP; AUTH_RATE_LIMIT solo existe para suites de navegador que registran muchas cuentas.
+    const authLimit = limiter(Math.max(1, Number(process.env.AUTH_RATE_LIMIT) || 20));
     const writeLimit = limiter(120);
     const webhookLimit = limiter(600);
+    const verifyLimit = limiter(30);
     let closed = false;
     let reconciling = false;
     const reconcileInterval = payments.peyStatus().enabled
@@ -96,10 +100,20 @@ export async function createApplication({ filename = resolve('.data/paysafe.sqli
                 const instrument = await payments.issuePublicInstrument(publicInstruments[1], input);
                 return json(res, 201, { instrument, pey: payments.peyStatus() });
             }
+            if (path === '/api/public/guardian/check-link' && method === 'POST') {
+                verifyLimit(clientAddress(req));
+                return json(res, 200, await capabilities.checkLink(await body(req)));
+            }
+            if (path === '/api/public/guardian/verify-qr' && method === 'POST') {
+                verifyLimit(clientAddress(req));
+                return json(res, 200, await capabilities.verifyQr(await body(req)));
+            }
             const publicGuard = path.match(/^\/api\/public\/charges\/([\w-]{43})\/guardian$/);
             if (publicGuard && method === 'GET')
                 return json(res, 200, await capabilities.publicAssessment(publicGuard[1]));
             const user = await identity.requireUser(req);
+            if (await chat.handle(req, res, path, user))
+                return;
             if (await capabilities.handle(req, res, path, user))
                 return;
             if (path === '/api/auth/profile' && method === 'PATCH')

@@ -138,6 +138,8 @@ erDiagram
     bigint expires_at
     bigint paid_at
     bigint record_order
+    text qr_hash UK
+    text verify_code
   }
   payment_movements {
     text id PK
@@ -182,6 +184,43 @@ erDiagram
     text shared_at
     bigint record_order
   }
+  chat_conversations {
+    text id PK
+    text merchant_id UK
+    text buyer_user_id UK
+    text buyer_name
+    bigint created_at
+    bigint last_message_at
+    bigint buyer_read_cursor
+    bigint merchant_read_cursor
+    bigint record_order
+  }
+  chat_orders {
+    text id PK
+    text merchant_id
+    text conversation_id FK
+    text buyer_user_id
+    text status
+    text description
+    bigint amount_cents
+    text charge_id UK
+    bigint created_at
+    bigint decided_at
+    text decided_by
+    bigint record_order
+  }
+  chat_messages {
+    text id PK
+    text conversation_id FK
+    text merchant_id
+    text sender
+    text sender_user_id
+    text kind
+    text body
+    text order_id
+    bigint created_at
+    bigint record_order
+  }
   access_users ||--o{ access_memberships : "FK user_id"
   access_users ||--o{ access_sessions : "FK user_id"
   calendar_resources ||--o{ calendar_appointments : "FK resource_id"
@@ -189,3 +228,5 @@ erDiagram
   payment_charges ||--o{ payment_movements : "FK charge_id"
   payment_charges ||--o{ payment_instruments : "FK charge_id"
   payment_charges |o--o{ payment_orphan_events : "FK resolved_charge_id"
+  chat_conversations ||--o{ chat_orders : "FK conversation_id"
+  chat_conversations ||--o{ chat_messages : "FK conversation_id"

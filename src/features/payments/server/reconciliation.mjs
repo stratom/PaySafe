@@ -287,6 +287,7 @@ export async function reconcilePending({
   testCreditMode = 'requested',
   chargeId = null,
   merchantId = null,
+  onPaid = null,
   now = Date.now(),
 } = {}) {
   if (!peyClient?.peyEnabled()) return { checked: 0, matched: 0 };
@@ -318,7 +319,7 @@ export async function reconcilePending({
         allowOrphan: false,
         now,
       });
-      if (result.outcome === 'paid') matched++;
+      if (result.outcome === 'paid') { matched++; await onPaid?.(result); }
     }
     const token = page?.nextToken || null;
     const lastCreatedMs = paidAtMilliseconds(items.at(-1)?.dateCreated);

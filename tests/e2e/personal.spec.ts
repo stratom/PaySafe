@@ -22,8 +22,8 @@ test('personal workspace shows four complete sections even with no records', asy
   await nav.getByRole('link', { name: 'Movimientos', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Aún no hay movimientos registrados' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Exportar CSV' })).toBeDisabled();
-  await nav.getByRole('link', { name: 'WhatsApp', exact: true }).click();
-  await expect(page.getByText('WhatsApp personal', { exact: true })).toBeVisible();
+  await page.goto('/account/whatsapp');
+  await expect(page.getByRole('heading', { name: 'WhatsApp.', exact: true })).toBeAttached();
   await expect(page.getByRole('heading', { name: 'Tus enlaces, listos para compartir' })).toBeVisible();
   await nav.getByRole('link', { name: 'Configuración', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Configuración.' })).toBeVisible();
@@ -33,7 +33,7 @@ test('personal workspace shows four complete sections even with no records', asy
   await page.setViewportSize({ width: 390, height: 844 }); await page.goto('/account');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Abrir menú personal' }).click();
-  await nav.getByRole('link', { name: 'WhatsApp', exact: true }).click();
+  await page.goto('/account/whatsapp');
   await expect(page.getByRole('heading', { name: 'WhatsApp.' })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: 'test-results/personal-whatsapp-mobile.png', fullPage: true });
@@ -69,7 +69,7 @@ test('personal filters, WhatsApp, recorded movements, CSV and receipt use owned 
     await buyer.getByRole('textbox', { name: 'Buscar solicitud personal' }).fill('no-existe');
     await expect(buyer.getByRole('heading', { name: 'No hay solicitudes con estos filtros' })).toBeVisible();
     await buyer.getByRole('button', { name: 'Limpiar filtros' }).click();
-    await nav.getByRole('link', { name: 'WhatsApp', exact: true }).click();
+    await buyer.goto(`${origin}/account/whatsapp`);
     const shareCard = buyer.getByRole('article').filter({ hasText: 'Consulta pendiente' });
     await shareCard.getByRole('button', { name: 'Compartir solicitud' }).click();
     const dialog = buyer.getByRole('dialog'); await expect(dialog.getByRole('button', { name: 'Abrir WhatsApp' })).toBeDisabled();

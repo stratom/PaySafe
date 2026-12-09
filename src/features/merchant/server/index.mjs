@@ -31,6 +31,21 @@ export async function merchantService(db) {
             }
             return await get(id);
         },
+        /** Directorio mínimo (nombre y slug, lo mismo que ya muestra /business/:slug): por ids o por nombre. */
+        async directory({ ids = [], query = '', limit = 20 } = {}) {
+            const normalize = (value) => String(value).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+            const term = normalize(query);
+            const wanted = new Set(ids);
+            const rows = await db.prepare("SELECT id,settings FROM merchant_profiles ORDER BY record_order").all();
+            const result = [];
+            for (const row of rows) {
+                const settings = typeof row.settings === 'string' ? JSON.parse(row.settings) : row.settings;
+                if (term ? normalize(settings.name).includes(term) || normalize(settings.slug).includes(term) : wanted.has(row.id))
+                    result.push({ id: row.id, name: settings.name, slug: settings.slug });
+                if (result.length >= limit) break;
+            }
+            return result;
+        },
         async bySlug(slug) { const row = await db.prepare("SELECT id FROM merchant_profiles WHERE slug=$1").get(slug); if (!row)
             fail(404, 'Comercio no encontrado.'); return { id: row.id, ...await context(row.id) }; },
     };

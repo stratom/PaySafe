@@ -1,4 +1,4 @@
-export type ChargeChannel = 'counter' | 'whatsapp' | 'business-qr';
+export type ChargeChannel = 'counter' | 'whatsapp' | 'business-qr' | 'chat';
 export type ChargeStatus = 'pending' | 'partial' | 'paid' | 'expired' | 'cancelled';
 export interface ChargeLine { description: string; quantity: number; unitPriceCents: number }
 export interface Charge {
@@ -11,7 +11,7 @@ export interface PaymentsState { version: 2; charges: Charge[]; movements: Recei
 export interface PersonalCharge { merchantId: string; merchantName: string; timeZone: string; charge: Charge; status: ChargeStatus; balanceCents: number }
 export interface PersonalMovement { merchantId: string; merchantName: string; timeZone: string; charge: Charge; movement: ReceivedPayment }
 export interface NewChargeInput { customer: string; phone: string; concept: string; note?: string; amountCents: number; channel: ChargeChannel; expiresInMinutes: number; guardianToken?: string }
-export const channelLabels: Record<ChargeChannel, string> = { counter: 'Mostrador', whatsapp: 'WhatsApp', 'business-qr': 'QR del negocio' };
+export const channelLabels: Record<ChargeChannel, string> = { counter: 'Mostrador', whatsapp: 'WhatsApp', 'business-qr': 'QR del negocio', chat: 'Chat WhatsApp' };
 export const statusLabels: Record<ChargeStatus, string> = { pending: 'Pendiente', partial: 'Parcial', paid: 'Pagado', expired: 'Vencido', cancelled: 'Cancelado' };
 export const paidAmount = (charge: Charge, movements: ReceivedPayment[]) => movements.filter((movement) => movement.chargeId === charge.id).reduce((sum, movement) => sum + movement.amountCents, 0);
 export const balanceAmount = (charge: Charge, movements: ReceivedPayment[]) => Math.max(0, charge.amountCents - paidAmount(charge, movements));

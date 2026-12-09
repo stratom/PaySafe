@@ -13,6 +13,7 @@ import {
   validateTestAmountPolicy,
 } from './instruments.mjs';
 import { processNormalizedEvent, reconcilePending } from './reconciliation.mjs';
+import { backfillQrVerification, lookupQrInstrument } from './qr-verification.mjs';
 
 // La nota del cobro es interna del comercio: las vistas del comprador nunca la incluyen.
 function buyerView({ note: _note, ...charge }) { return charge; }
@@ -24,7 +25,7 @@ export async function paymentsService(db, config = {}) {
     CREATE INDEX IF NOT EXISTS charges_by_buyer ON payment_charges(buyer_user_id);
     CREATE TABLE IF NOT EXISTS payment_movements (id TEXT PRIMARY KEY,merchant_id TEXT NOT NULL,charge_id TEXT NOT NULL REFERENCES payment_charges(id),data TEXT NOT NULL);
     CREATE INDEX IF NOT EXISTS movements_by_merchant ON payment_movements(merchant_id);
-    CREATE TABLE IF NOT EXISTS payment_instruments (id TEXT PRIMARY KEY,merchant_id TEXT NOT NULL,charge_id TEXT NOT NULL REFERENCES payment_charges(id),provider TEXT NOT NULL DEFAULT 'pey',kind TEXT NOT NULL CHECK(kind IN ('qr','push','link')),status TEXT NOT NULL CHECK(status IN ('pending','paid','superseded','expired','failed')),num_ref TEXT NOT NULL,requested_amount_cents INTEGER NOT NULL CHECK(requested_amount_cents > 0),charged_amount_cents INTEGER NOT NULL CHECK(charged_amount_cents > 0),is_test_amount INTEGER NOT NULL DEFAULT 0 CHECK(is_test_amount IN (0,1)),pey_id TEXT,pey_tx TEXT,qr_string TEXT,payment_url TEXT,phone_last4 TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,paid_at INTEGER);
+    CREATE TABLE IF NOT EXISTS payment_instruments (id TEXT PRIMARY KEY,merchant_id TEXT NOT NULL,charge_id TEXT NOT NULL REFERENCES payment_charges(id),provider TEXT NOT NULL DEFAULT 'pey',kind TEXT NOT NULL CHECK(kind IN ('qr','push','link')),status TEXT NOT NULL CHECK(status IN ('pending','paid','superseded','expired','failed')),num_ref TEXT NOT NULL,requested_amount_cents INTEGER NOT NULL CHECK(requested_amount_cents > 0),charged_amount_cents INTEGER NOT NULL CHECK(charged_amount_cents > 0),is_test_amount INTEGER NOT NULL DEFAULT 0 CHECK(is_test_amount IN (0,1)),pey_id TEXT,pey_tx TEXT,qr_string TEXT,payment_url TEXT,phone_last4 TEXT,created_at INTEGER NOT NULL,expires_at INTEGER NOT NULL,paid_at INTEGER,qr_hash TEXT,verify_code TEXT);
     CREATE INDEX IF NOT EXISTS instruments_by_charge ON payment_instruments(merchant_id, charge_id, status);
     CREATE UNIQUE INDEX IF NOT EXISTS instruments_by_pey_id ON payment_instruments(provider, pey_id) WHERE pey_id IS NOT NULL;
     CREATE UNIQUE INDEX IF NOT EXISTS instruments_by_pey_tx ON payment_instruments(provider, pey_tx) WHERE pey_tx IS NOT NULL;
@@ -32,7 +33,14 @@ export async function paymentsService(db, config = {}) {
     CREATE UNIQUE INDEX IF NOT EXISTS webhook_events_by_provider_tx ON payment_webhook_events(provider, provider_tx_id) WHERE provider_tx_id IS NOT NULL AND outcome = 'paid';
     CREATE TABLE IF NOT EXISTS payment_orphan_events (id TEXT PRIMARY KEY,provider TEXT NOT NULL DEFAULT 'pey',provider_tx_id TEXT UNIQUE,event_type TEXT NOT NULL,amount_cents INTEGER NOT NULL,concept TEXT,received_at INTEGER NOT NULL,payload TEXT NOT NULL,resolved_charge_id TEXT REFERENCES payment_charges(id));
     CREATE TABLE IF NOT EXISTS payment_counters (name TEXT PRIMARY KEY, val INTEGER NOT NULL);`);
+    // Bases SQLite creadas antes de la verificación de QR: agregar columnas faltantes.
+    const instrumentColumns = new Set((await db.prepare('PRAGMA table_info(payment_instruments)').all()).map((column) => column.name));
+    if (!instrumentColumns.has('qr_hash')) await db.exec('ALTER TABLE payment_instruments ADD COLUMN qr_hash TEXT');
+    if (!instrumentColumns.has('verify_code')) await db.exec('ALTER TABLE payment_instruments ADD COLUMN verify_code TEXT');
+    await db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS instruments_by_qr_hash ON payment_instruments(qr_hash) WHERE qr_hash IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS instruments_by_verify_code ON payment_instruments(verify_code) WHERE verify_code IS NOT NULL;`);
   }
+  await backfillQrVerification(db);
 
   const peyConfig = config.pey ?? {};
   const origin = config.origin ?? process.env.APP_ORIGIN ?? 'http://127.0.0.1:5173';
@@ -47,6 +55,13 @@ export async function paymentsService(db, config = {}) {
   const allowTestAmount = peyConfig.allowTestAmount ?? process.env.PEY_ALLOW_TEST_AMOUNT;
   validateTestAmountPolicy({ nodeEnv: config.nodeEnv ?? process.env.NODE_ENV, testAmountCents, allowTestAmount });
 
+  const paidListeners = new Set();
+  async function notifyPaid(result) {
+    for (const listener of paidListeners) {
+      try { await listener({ merchantId: result.merchantId, chargeId: result.chargeId, amountCents: result.movement?.amountCents ?? 0 }); }
+      catch (error) { console.error('Aviso de pago no entregado:', error.message); }
+    }
+  }
   const peyClient = createPeyClient({
     baseUrl,
     apiKey,
@@ -91,6 +106,8 @@ export async function paymentsService(db, config = {}) {
         fail(400, error.message);
       }
     },
+    /** Suscribe a pagos confirmados (webhook o conciliación). Un error del suscriptor no afecta el pago. */
+    onPaid(listener) { paidListeners.add(listener); return () => paidListeners.delete(listener); },
     async buyerIds(merchantId) {
       return (await db.prepare('SELECT DISTINCT buyer_user_id AS id FROM payment_charges WHERE merchant_id=$1 AND buyer_user_id IS NOT NULL').all(merchantId)).map((row) => row.id);
     },
@@ -150,6 +167,10 @@ export async function paymentsService(db, config = {}) {
         pey: peyStatus(),
       };
     },
+    /** Proyección mínima de un QR emitido por PaySafe, para que Guardián decida (docs/guardian.md §4.1). */
+    async lookupQr(input, { now = Date.now() } = {}) {
+      return lookupQrInstrument(db, input, now);
+    },
     async instruments(merchantId, chargeId = null) {
       const rows = chargeId
         ? await db.prepare('SELECT * FROM payment_instruments WHERE merchant_id=$1 AND charge_id=$2 ORDER BY record_order DESC').all(merchantId, chargeId)
@@ -192,13 +213,17 @@ export async function paymentsService(db, config = {}) {
       });
     },
     async handlePeyWebhook(rawBody, headers, { now = Date.now() } = {}) {
-      let verified = null;
-      if (String(webhookSecret || '').trim()) {
-        try {
-          verified = verifyStandardWebhook(webhookSecret, rawBody, headers, { nowMs: now });
-        } catch (error) {
-          return { status: 401, body: { error: error.message } };
-        }
+      // Sin secreto no hay forma de probar que el evento viene de PEY: los ids de
+      // instrumento son públicos, así que aceptar eventos sin firma permitiría marcar
+      // cobros como pagados. Se rechaza siempre.
+      if (!String(webhookSecret || '').trim()) {
+        return { status: 503, body: { error: 'Webhook de PEY no configurado (falta PEY_WEBHOOK_SECRET).' } };
+      }
+      let verified;
+      try {
+        verified = verifyStandardWebhook(webhookSecret, rawBody, headers, { nowMs: now });
+      } catch (error) {
+        return { status: 401, body: { error: error.message } };
       }
       let evt;
       try {
@@ -227,6 +252,7 @@ export async function paymentsService(db, config = {}) {
         allowOrphan: true,
         now,
       });
+      if (result.outcome === 'paid') await notifyPaid(result);
       return {
         status: 200,
         body: {
@@ -241,6 +267,7 @@ export async function paymentsService(db, config = {}) {
         db,
         peyClient,
         testCreditMode,
+        onPaid: notifyPaid,
         ...options,
       });
     },

@@ -8,10 +8,11 @@ import { paymentsService, transfer as paymentTransfer } from '../../features/pay
 import { sharingService, transfer as sharingTransfer } from '../../features/whatsapp/server/index.mjs';
 import { transfer as guardianTransfer } from '../../features/fraud-shield/server/index.mjs';
 import { schedulingService, transfer as calendarTransfer } from '../../features/scheduling/server/index.mjs';
+import { transfer as ordersTransfer } from '../../features/orders/server/index.mjs';
 import { transaction } from '../../platform/server/database.mjs';
 import { addDateDays, localDateTime } from '../../platform/time.ts';
 import { createCapabilities } from './capabilities.mjs';
-const transfers=[identityTransfer,merchantTransfer,paymentTransfer,sharingTransfer,guardianTransfer,calendarTransfer];
+const transfers=[identityTransfer,merchantTransfer,paymentTransfer,sharingTransfer,guardianTransfer,calendarTransfer,ordersTransfer];
 export async function exportBusinessRows(db) {
   const records={};
   for (const transfer of transfers) Object.assign(records,await transfer.exportRows(db));

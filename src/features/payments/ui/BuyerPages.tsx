@@ -1,8 +1,9 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Store, Link2, QrCode, ExternalLink, RefreshCw } from 'lucide-react';
 import { api, useResource } from '../../../platform/api';
 import { Badge, EmptyState, QrImage, type Tone } from '../../../ui/primitives';
+import { QrSeal } from '../../../ui/qr-seal';
 import { money, formatDate } from '../../../ui/format';
 import { statusLabels, type Charge, type ChargeStatus } from '../contracts';
 import type { InstrumentKind, PaymentInstrumentView, PeyStatus } from './instrument-types';
@@ -80,7 +81,8 @@ export function PublicChargePage({ token }: { token: string }) {
                 )}
                 {activeInstrument?.kind === 'qr' && activeInstrument.qrString && canPay && (
                   <>
-                    <QrImage value={activeInstrument.qrString} size={220} label="QR CoDi" />
+                    <QrImage value={activeInstrument.qrString} size={220} label="QR CoDi" download={`QR-CoDi-${details.charge.reference}`} />
+                    {activeInstrument.verifyCode && <QrSeal reference={details.charge.reference} code={activeInstrument.verifyCode} detailed />}
                     <p className="subtle-note">Escanea este QR con la app de tu banco (CoDi). Se actualiza automáticamente al confirmar el pago.</p>
                   </>
                 )}
@@ -122,7 +124,7 @@ export function PublicChargePage({ token }: { token: string }) {
   );
 }
 
-export function BusinessRequestPage({ slug }: { slug: string }) {
+export function BusinessRequestPage({ slug, extra }: { slug: string; extra?: ReactNode }) {
   const resource = useResource<{ name: string; expiryMinutes: number } | null>(`/api/public/business/${encodeURIComponent(slug)}`, null);
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
@@ -135,6 +137,7 @@ export function BusinessRequestPage({ slug }: { slug: string }) {
         ) : (
           <>
             <h1>{resource.value.name}</h1>
+            {extra && <>{extra}<p className="or-divider"><span>o solicita un cobro directo</span></p></>}
             <p>Completa tus datos para solicitar un cobro.</p>
             <fieldset className="plain-fieldset" disabled={busy}>
               <ChargeForm

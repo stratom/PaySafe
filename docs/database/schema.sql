@@ -2,6 +2,10 @@
 -- Includes migration 20261205000100_pey_engine (payment_instruments,
 -- payment_webhook_events, payment_orphan_events, payment_numref_seq),
 -- applied in Supabase with npm run db:migrate on 2026-12-05.
+-- Includes migration 20261208000100_guardian_qr (payment_instruments.qr_hash,
+-- verify_code and their indexes), applied in Supabase on 2026-12-08.
+-- Includes migration 20261209000100_chat_orders (chat_conversations, chat_orders,
+-- chat_messages), applied in Supabase on 2026-12-09.
 -- No business rows, credentials, password values, grants or login roles.
 -- Documentation snapshot; apply versioned migrations for deployment.
 -- If executing for inspection, use an EMPTY isolated database.
@@ -68,6 +72,46 @@ CREATE TABLE paysafe."calendar_resources" (
   "id" text NOT NULL,
   "merchant_id" text NOT NULL,
   "data" jsonb NOT NULL,
+  "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
+);
+
+CREATE TABLE paysafe."chat_conversations" (
+  "id" text NOT NULL,
+  "merchant_id" text NOT NULL,
+  "buyer_user_id" text NOT NULL,
+  "buyer_name" text NOT NULL,
+  "created_at" bigint NOT NULL,
+  "last_message_at" bigint NOT NULL,
+  "buyer_read_cursor" bigint DEFAULT 0 NOT NULL,
+  "merchant_read_cursor" bigint DEFAULT 0 NOT NULL,
+  "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
+);
+
+CREATE TABLE paysafe."chat_messages" (
+  "id" text NOT NULL,
+  "conversation_id" text NOT NULL,
+  "merchant_id" text NOT NULL,
+  "sender" text NOT NULL,
+  "sender_user_id" text,
+  "kind" text NOT NULL,
+  "body" text NOT NULL,
+  "order_id" text,
+  "created_at" bigint NOT NULL,
+  "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
+);
+
+CREATE TABLE paysafe."chat_orders" (
+  "id" text NOT NULL,
+  "merchant_id" text NOT NULL,
+  "conversation_id" text NOT NULL,
+  "buyer_user_id" text NOT NULL,
+  "status" text NOT NULL,
+  "description" text NOT NULL,
+  "amount_cents" bigint,
+  "charge_id" text,
+  "created_at" bigint NOT NULL,
+  "decided_at" bigint,
+  "decided_by" text,
   "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
 );
 
@@ -164,7 +208,9 @@ CREATE TABLE paysafe."payment_instruments" (
   "created_at" bigint NOT NULL,
   "expires_at" bigint NOT NULL,
   "paid_at" bigint,
-  "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL
+  "record_order" bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  "qr_hash" text,
+  "verify_code" text
 );
 
 CREATE TABLE paysafe."payment_movements" (
@@ -245,6 +291,13 @@ ALTER TABLE paysafe."payment_instruments" ADD CONSTRAINT "payment_instruments_is
 ALTER TABLE paysafe."payment_instruments" ADD CONSTRAINT "payment_instruments_kind_check" CHECK ((kind = ANY (ARRAY['qr'::text, 'push'::text, 'link'::text])));
 ALTER TABLE paysafe."payment_instruments" ADD CONSTRAINT "payment_instruments_requested_amount_cents_check" CHECK ((requested_amount_cents > 0));
 ALTER TABLE paysafe."payment_instruments" ADD CONSTRAINT "payment_instruments_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'paid'::text, 'superseded'::text, 'expired'::text, 'failed'::text])));
+ALTER TABLE paysafe."chat_conversations" ADD CONSTRAINT "chat_conversations_pkey" PRIMARY KEY (id);
+ALTER TABLE paysafe."chat_conversations" ADD CONSTRAINT "chat_conversations_merchant_id_buyer_user_id_key" UNIQUE (merchant_id, buyer_user_id);
+ALTER TABLE paysafe."chat_messages" ADD CONSTRAINT "chat_messages_pkey" PRIMARY KEY (id);
+ALTER TABLE paysafe."chat_messages" ADD CONSTRAINT "chat_messages_sender_check" CHECK ((sender = ANY (ARRAY['buyer'::text, 'merchant'::text, 'system'::text])));
+ALTER TABLE paysafe."chat_messages" ADD CONSTRAINT "chat_messages_kind_check" CHECK ((kind = ANY (ARRAY['text'::text, 'order'::text, 'charge'::text, 'paid'::text, 'rejected'::text, 'cancelled'::text])));
+ALTER TABLE paysafe."chat_orders" ADD CONSTRAINT "chat_orders_pkey" PRIMARY KEY (id);
+ALTER TABLE paysafe."chat_orders" ADD CONSTRAINT "chat_orders_status_check" CHECK ((status = ANY (ARRAY['requested'::text, 'approved'::text, 'rejected'::text, 'cancelled'::text])));
 ALTER TABLE paysafe."payment_movements" ADD CONSTRAINT "payment_movements_pkey" PRIMARY KEY (id);
 ALTER TABLE paysafe."payment_orphan_events" ADD CONSTRAINT "payment_orphan_events_pkey" PRIMARY KEY (id);
 ALTER TABLE paysafe."payment_orphan_events" ADD CONSTRAINT "payment_orphan_events_provider_tx_id_key" UNIQUE (provider_tx_id);
@@ -259,6 +312,8 @@ ALTER TABLE paysafe."data_batches" ADD CONSTRAINT "data_batches_owner_id_fkey" F
 ALTER TABLE paysafe."payment_movements" ADD CONSTRAINT "payment_movements_charge_id_fkey" FOREIGN KEY (charge_id) REFERENCES payment_charges(id);
 ALTER TABLE paysafe."payment_instruments" ADD CONSTRAINT "payment_instruments_charge_id_fkey" FOREIGN KEY (charge_id) REFERENCES payment_charges(id);
 ALTER TABLE paysafe."payment_orphan_events" ADD CONSTRAINT "payment_orphan_events_resolved_charge_id_fkey" FOREIGN KEY (resolved_charge_id) REFERENCES payment_charges(id);
+ALTER TABLE paysafe."chat_messages" ADD CONSTRAINT "chat_messages_conversation_id_fkey" FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id);
+ALTER TABLE paysafe."chat_orders" ADD CONSTRAINT "chat_orders_conversation_id_fkey" FOREIGN KEY (conversation_id) REFERENCES chat_conversations(id);
 
 CREATE INDEX memberships_by_merchant ON paysafe.access_memberships USING btree (merchant_id);
 CREATE INDEX calendar_by_resource ON paysafe.calendar_appointments USING btree (merchant_id, resource_id, start_at, end_at);
@@ -271,6 +326,12 @@ CREATE INDEX movements_by_merchant ON paysafe.payment_movements USING btree (mer
 CREATE INDEX instruments_by_charge ON paysafe.payment_instruments USING btree (merchant_id, charge_id, status);
 CREATE UNIQUE INDEX instruments_by_pey_id ON paysafe.payment_instruments USING btree (provider, pey_id) WHERE (pey_id IS NOT NULL);
 CREATE UNIQUE INDEX instruments_by_pey_tx ON paysafe.payment_instruments USING btree (provider, pey_tx) WHERE (pey_tx IS NOT NULL);
+CREATE UNIQUE INDEX instruments_by_qr_hash ON paysafe.payment_instruments USING btree (qr_hash) WHERE (qr_hash IS NOT NULL);
+CREATE INDEX instruments_by_verify_code ON paysafe.payment_instruments USING btree (verify_code) WHERE (verify_code IS NOT NULL);
 CREATE UNIQUE INDEX webhook_events_by_provider_tx ON paysafe.payment_webhook_events USING btree (provider, provider_tx_id) WHERE ((provider_tx_id IS NOT NULL) AND (outcome = 'paid'::text));
+CREATE INDEX chat_conversations_by_buyer ON paysafe.chat_conversations USING btree (buyer_user_id, last_message_at);
+CREATE INDEX chat_conversations_by_merchant ON paysafe.chat_conversations USING btree (merchant_id, last_message_at);
+CREATE INDEX chat_messages_by_conversation ON paysafe.chat_messages USING btree (conversation_id, record_order);
+CREATE UNIQUE INDEX chat_orders_by_charge ON paysafe.chat_orders USING btree (charge_id) WHERE (charge_id IS NOT NULL);
 
 COMMIT;

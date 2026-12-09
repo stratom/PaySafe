@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react';
-import { X, Check, SearchX } from 'lucide-react';
+import { X, Check, SearchX, ArrowDownToLine } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 
 export function WhatsAppIcon({ size = 18 }: { size?: number }) {
@@ -9,8 +9,28 @@ export type Tone = 'neutral' | 'green' | 'amber' | 'purple' | 'pink' | 'red';
 export function Badge({ children, tone = 'neutral', dot = true }: { children: ReactNode; tone?: Tone; dot?: boolean }) {
   return <span className={`badge badge-${tone}`}>{dot && <span className="status-dot" />}{children}</span>;
 }
-export function QrImage({ value, size = 160, label = 'Enlace del cobro' }: { value: string; size?: number; label?: string }) {
-  return <div className="qr-frame"><QRCodeSVG value={value} size={size} level="M" marginSize={2} title={label} /></div>;
+/** QR en SVG. Con `download` muestra una flecha que guarda el QR como PNG (fondo blanco, alta resolución) con ese nombre de archivo. */
+export function QrImage({ value, size = 160, label = 'Enlace del cobro', download }: { value: string; size?: number; label?: string; download?: string }) {
+  const frame = useRef<HTMLDivElement>(null);
+  return <div className={`qr-frame ${download ? 'qr-frame-download' : ''}`} ref={frame}><QRCodeSVG value={value} size={size} level="M" marginSize={2} title={label} />
+    {download && <button type="button" className="qr-download" aria-label={`Descargar ${label}`} title="Descargar imagen del QR" onClick={() => { const svg = frame.current?.querySelector('svg'); if (svg) void downloadQrPng(svg, download); }}><ArrowDownToLine size={14} /></button>}
+  </div>;
+}
+async function downloadQrPng(svg: SVGSVGElement, filename: string) {
+  const side = 1024;
+  const markup = new XMLSerializer().serializeToString(svg);
+  const url = URL.createObjectURL(new Blob([markup], { type: 'image/svg+xml;charset=utf-8' }));
+  try {
+    const image = new Image();
+    await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = () => reject(new Error('No se pudo preparar la imagen del QR.')); image.src = url; });
+    const canvas = document.createElement('canvas'); canvas.width = side; canvas.height = side;
+    const context = canvas.getContext('2d'); if (!context) return;
+    context.fillStyle = '#fff'; context.fillRect(0, 0, side, side); context.imageSmoothingEnabled = false; context.drawImage(image, 0, 0, side, side);
+    const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'));
+    if (!blob) return;
+    const link = document.createElement('a'); link.href = URL.createObjectURL(blob); link.download = filename.endsWith('.png') ? filename : `${filename}.png`;
+    document.body.append(link); link.click(); link.remove(); window.setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  } finally { URL.revokeObjectURL(url); }
 }
 export function Dialog({ title, children, onClose, wide = false }: { title: string; children: ReactNode; onClose: () => void; wide?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null); const id = useId();

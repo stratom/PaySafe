@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QrCode, Smartphone, Link2, Copy, ExternalLink, RefreshCw, CheckCircle2, Send } from 'lucide-react';
 import { Badge, QrImage } from '../../../ui/primitives';
+import { QrSeal } from '../../../ui/qr-seal';
 import { money } from '../../../ui/format';
 import { balanceAmount, chargeStatus, type Charge, type ReceivedPayment } from '../contracts';
 import type { InstrumentKind, PaymentInstrumentView, PeyStatus } from './instrument-types';
@@ -95,7 +96,7 @@ export function CollectPanel({ charge, movements, now, instruments, pey, initial
     </div>
 
     {kind === 'qr' && <div className="collect-body">
-      {active?.qrString ? <><QrImage value={active.qrString} size={230} label="QR CoDi" /><p className="subtle-note">El cliente escanea este QR con la app de su banco. Esta ventana se actualiza sola cuando se confirma el pago.</p></>
+      {active?.qrString ? <><QrImage value={active.qrString} size={230} label="QR CoDi" download={`QR-CoDi-${charge.reference}`} />{active.verifyCode && <QrSeal reference={charge.reference} code={active.verifyCode} />}<p className="subtle-note">El cliente escanea este QR con la app de su banco. Esta ventana se actualiza sola cuando se confirma el pago.</p></>
         : <p className="muted">{busy ? 'Generando QR CoDi…' : 'Genera un QR CoDi para que el cliente lo escanee.'}</p>}
       <button className={`button ${active ? 'secondary' : 'primary'} full`} disabled={busy} onClick={() => void issue('qr')}><QrCode size={16} />{active ? 'Generar QR nuevo' : 'Generar QR CoDi'}</button>
     </div>}

@@ -27,3 +27,43 @@ export function classifyLink(value: string, origin: string): { path?: string; re
   if (!/^\/pay\/[\w-]{43}$/.test(url.pathname) && !/^\/business\/[a-z0-9-]+$/.test(url.pathname)) return { result: { decision: 'unknown', title: 'Ruta de cobro no reconocida', reasons: ['La dirección no tiene el formato de una solicitud o negocio de PaySafe.'] } };
   return { path: url.pathname };
 }
+
+// ── Verificar QR CoDi (docs/guardian.md §4.3, fase 2) ──
+export type QrDecision = 'AUTHENTIC' | 'ALREADY_PAID' | 'NOT_ACTIVE' | 'UNKNOWN' | 'NOT_CODI';
+export interface QrVerification {
+  decision: QrDecision;
+  severity: 'ok' | 'warning' | 'danger';
+  title: string;
+  reasons: string[];
+  merchantName?: string;
+  reference?: string;
+  amountCents?: number;
+  expiresAt?: string;
+  isTestAmount?: boolean;
+  chargedAmountCents?: number;
+}
+/** Proyección mínima que payments entrega para decidir (lookupQr). */
+export interface QrLookup {
+  reference: string; amountCents: number; balanceCents: number; chargedAmountCents: number; isTestAmount: boolean;
+  instrumentStatus: string; chargeStatus: string; expiresAt: string;
+}
+/** El contenido de un QR CoDi es JSON con TYP 20. Cualquier otra cosa no es un cobro CoDi. */
+export function isCodiPayload(text: string): boolean {
+  try { const value = JSON.parse(text); return Boolean(value) && typeof value === 'object' && Number(value.TYP) === 20; } catch { return false; }
+}
+export const unknownQr: QrVerification = { decision: 'UNKNOWN', severity: 'danger', title: 'Este QR no fue emitido por PaySafe. No pagues.', reasons: ['No coincide con ningún QR vigente ni histórico de este servicio, o el código no corresponde a la referencia.', 'Si te lo dio un comercio, pídele que lo genere de nuevo desde PaySafe.'] };
+export const notCodiQr: QrVerification = { decision: 'NOT_CODI', severity: 'warning', title: 'Esto no es un QR de cobro CoDi.', reasons: ['El contenido no tiene el formato de un cobro CoDi. Pega el texto completo del QR o usa la referencia y el código.'] };
+export const unavailableQr: QrVerification = { decision: 'UNKNOWN', severity: 'warning', title: 'No se pudo verificar ahora.', reasons: ['No pagues hasta confirmarlo con el comercio.'] };
+export function qrDecision(found: QrLookup | null, merchantName: string, now = Date.now()): QrVerification {
+  if (!found) return unknownQr;
+  const base = { merchantName, reference: found.reference, amountCents: found.amountCents, expiresAt: found.expiresAt, isTestAmount: found.isTestAmount, chargedAmountCents: found.chargedAmountCents };
+  if (found.instrumentStatus === 'paid' || found.chargeStatus === 'paid' || found.balanceCents <= 0)
+    return { ...base, decision: 'ALREADY_PAID', severity: 'warning', title: 'Este cobro ya está pagado. No vuelvas a pagar.', reasons: [`El QR es de ${merchantName}, pero su saldo ya está cubierto.`] };
+  if (found.instrumentStatus !== 'pending' || !['pending', 'partial'].includes(found.chargeStatus) || Date.parse(found.expiresAt) <= now) {
+    const why = found.instrumentStatus === 'superseded' ? 'El comercio generó un QR más reciente para este cobro.' : found.chargeStatus === 'cancelled' ? 'El cobro fue cancelado.' : 'Su vigencia terminó.';
+    return { ...base, decision: 'NOT_ACTIVE', severity: 'danger', title: 'Este QR ya no es válido. Pide al comercio uno nuevo.', reasons: [`El QR es de ${merchantName}. ${why}`] };
+  }
+  const reasons = ['Al pagar, tu banco mostrará el nombre del titular de la cuenta, que puede ser una persona y no el nombre del comercio. Si dudas, confírmalo con el comercio.'];
+  if (found.isTestAmount) reasons.unshift(`Cobro de prueba: el banco cobrará ${(found.chargedAmountCents / 100).toLocaleString('es-MX', { style: 'currency', currency: 'MXN' })}.`);
+  return { ...base, decision: 'AUTHENTIC', severity: 'ok', title: `QR auténtico de ${merchantName}`, reasons };
+}

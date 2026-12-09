@@ -3,6 +3,7 @@ import { balanceAmount, chargeStatus } from '../contracts/index.ts';
 import { transaction } from '../../../platform/server/database.mjs';
 import { fail } from '../../../platform/server/http.mjs';
 import { normalizePhone10 } from './pey-client.mjs';
+import { verificationColumns } from './qr-verification.mjs';
 
 export function parseTestAmountCents(raw) {
   const value = String(raw ?? '').trim();
@@ -46,6 +47,7 @@ export function toPublicInstrument(row) {
     createdAt: Number(row.created_at),
     expiresAt: Number(row.expires_at),
     paidAt: row.paid_at === null || row.paid_at === undefined ? null : Number(row.paid_at),
+    verifyCode: row.verify_code || null,
   };
 }
 
@@ -172,13 +174,14 @@ export async function issueInstrument({
     fail(statusCode, error?.message || 'No fue posible crear el instrumento en PEY.');
   }
 
+  const verification = verificationColumns(kind, qrString);
   await transaction(db, async () => {
     await db.lock('merchant:' + merchantId);
     await db.prepare(
       "UPDATE payment_instruments SET status='superseded' WHERE merchant_id=$1 AND charge_id=$2 AND status='pending'"
     ).run(merchantId, charge.id);
     await db.prepare(
-      'INSERT INTO payment_instruments (id,merchant_id,charge_id,provider,kind,status,num_ref,requested_amount_cents,charged_amount_cents,is_test_amount,pey_id,pey_tx,qr_string,payment_url,phone_last4,created_at,expires_at,paid_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)'
+      'INSERT INTO payment_instruments (id,merchant_id,charge_id,provider,kind,status,num_ref,requested_amount_cents,charged_amount_cents,is_test_amount,pey_id,pey_tx,qr_string,payment_url,phone_last4,created_at,expires_at,paid_at,qr_hash,verify_code) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20)'
     ).run(
       instrumentId,
       merchantId,
@@ -197,7 +200,9 @@ export async function issueInstrument({
       phoneLast4,
       now,
       expiresAtMs,
-      null
+      null,
+      verification.qrHash,
+      verification.verifyCode
     );
   });
 

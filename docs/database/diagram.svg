@@ -432,7 +432,7 @@
 <text x="690" y="1972" font-size="15" fill="#647086" font-weight="700">·</text>
 <text x="762" y="1972" font-size="19" fill="#182035" font-weight="400" font-family="Consolas,monospace">paid_at</text>
 <text x="1240" y="1972" font-size="17" fill="#647086" font-weight="400" text-anchor="end" font-family="Consolas,monospace">bigint ?</text>
-<text x="100" y="2007" font-size="17" fill="#647086" font-weight="400">kind: qr | push | link. UQ parcial por provider + pey_id / pey_tx. num_ref sale de la secuencia payment_numref_seq.</text>
+<text x="100" y="2007" font-size="17" fill="#647086" font-weight="400">kind: qr | push | link. UQ parciales: pey_id, pey_tx, qr_hash. Guardián: qr_hash y verify_code (aplicado 08 dic 2026).</text>
 <rect x="1340" y="1669" width="550" height="388" rx="18" fill="#E8EAF1" stroke="none"/>
 <rect x="1340" y="1665" width="550" height="388" rx="18" fill="#FFFFFF" stroke="#DDE2ED"/>
 <rect x="1341" y="1666" width="548" height="53" rx="17" fill="#F9FAFD" stroke="none"/>
@@ -583,5 +583,5 @@
 <text x="763" y="2494" font-size="21" fill="#182035" font-weight="600" >LR: relación lógica gestionada por la API</text>
 <text x="1480" y="2494" font-size="21" fill="#182035" font-weight="400" >PK: clave primaria   UQ: única   ?: admite NULL</text>
 <text x="104" y="2530" font-size="20" fill="#647086" font-weight="400" >LR: merchant_id → comercios · buyer_user_id / buyer_id → usuarios · charge_id / data.chargeId / instrument_id → cobros e instrumentos · appointment_id → citas.</text>
-<text x="104" y="2557" font-size="18" fill="#647086" font-weight="400" >Se omite record_order (BIGINT) en las 18 tablas de módulos. Metadatos consultados en Supabase el 05 dic 2026. Sin datos personales.</text>
+<text x="104" y="2557" font-size="18" fill="#647086" font-weight="400" >Se omite record_order (BIGINT) en las 18 tablas de módulos. No incluye chat_* (Pedidos, aplicadas 09 dic 2026; ver README). Metadatos consultados en Supabase el 05 dic 2026. Sin datos personales.</text>
 </g></svg>
