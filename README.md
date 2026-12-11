@@ -16,6 +16,12 @@ React/TypeScript/Vite en el navegador, API Node y PostgreSQL administrado por Su
 
 https://github.com/user-attachments/assets/4ef6c874-f207-4acd-921e-d1b8ac826940
 
+## Cobro QR Pey 
+- cobro con QR 
+
+https://github.com/user-attachments/assets/7fa1174c-9cae-4f5a-a553-68368dd2ff34
+
+
 ## Contenido
 
 - [Capacidades](#capacidades)
