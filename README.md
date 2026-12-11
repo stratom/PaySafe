@@ -1,4 +1,6 @@
-# PaySafe — Proyecto peysec
+# PaySafe
+
+<img width="1600" height="757" alt="WhatsApp Image 2026-12-09 at 6 53 02 PM" src="https://github.com/user-attachments/assets/bdbbf546-16c2-4559-9849-bd503a6e196a" />
 
 PaySafe es una aplicación web multiusuario y multicomercio enfocada en apoyar la prevención de fraudes durante los cobros. Su módulo Guardián ayuda a revisar solicitudes mediante reglas configurables y permite verificar enlaces y códigos QR CoDi antes de pagar. Una cuenta puede comprar y administrar varios comercios; cada comercio conserva sus registros y permisos.
 
