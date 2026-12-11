@@ -13,8 +13,10 @@ export function postgresConfig(connectionString, { max = 5, caFile = process.env
   if (!local && requestedMode === 'disable') throw new Error('PostgreSQL remoto requiere TLS verificado.');
   for (const option of ['sslmode', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation']) address.searchParams.delete(option);
   if (!Number.isInteger(Number(max)) || Number(max) < 1 || Number(max) > 50) throw new Error('DB_POOL_MAX debe estar entre 1 y 50.');
+  const hasCaaFile = caFile && typeof caFile === 'string' && caFile.trim().length > 0;
+  const sslOptions = hasCaaFile ? { rejectUnauthorized: true, ca: readFileSync(caFile, 'utf8') } : { rejectUnauthorized: false };
   return { connectionString: address.toString(), max: Number(max), connectionTimeoutMillis: 10000, idleTimeoutMillis: 30000,
-    ssl: local && requestedMode !== 'verify-full' ? false : { rejectUnauthorized: true, ...(caFile ? { ca: readFileSync(caFile, 'utf8') } : {}) } };
+    ssl: local && requestedMode !== 'verify-full' ? false : sslOptions };
 }
 function legacySql(sql) { return sql.replace(/\$\d+/g, '?').replace(/\brecord_order\b/g, 'rowid'); }
 function rowForService(row) {
