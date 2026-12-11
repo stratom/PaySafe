@@ -1,8 +1,39 @@
 # PaySafe — Proyecto peysec
 
-Aplicación web multiusuario y multicomercio para solicitudes de cobro, movimientos, compartición por WhatsApp, Guardián, Analítica y Calendario. Una cuenta puede comprar y administrar varios comercios; cada comercio conserva sus registros y permisos.
+PaySafe es una aplicación web multiusuario y multicomercio enfocada en apoyar la prevención de fraudes durante los cobros. Su módulo Guardián ayuda a revisar solicitudes mediante reglas configurables y permite verificar enlaces y códigos QR CoDi antes de pagar. Una cuenta puede comprar y administrar varios comercios; cada comercio conserva sus registros y permisos.
+
+**Creadores:** Aldo Montes de Oca y Ramsés Avilés Reyes.
+
+Desde una misma cuenta, las personas pueden consultar sus solicitudes y movimientos, mientras que los comercios pueden crear y dar seguimiento a cobros, compartir enlaces por WhatsApp y administrar el acceso de su equipo. Analítica presenta indicadores de la actividad y Calendario ayuda a organizar citas y recursos.
+
+Guardián acompaña estas operaciones con reglas de importe y frecuencia, observaciones y herramientas para comprobar enlaces y códigos QR CoDi. Sus verificaciones ayudan a revisar una operación antes de continuar y no constituyen una garantía de ausencia de fraude.
+
+El acceso de demostración permite explorar comercios, solicitudes y citas de ejemplo. Actualmente se puede entrar mediante el formulario con la cuenta demo configurada en la base de datos; el botón «Entrar como Jose (Demo)» requiere correcciones. Para probar un pago se necesita una integración PEY configurada y una prueba autorizada. Las solicitudes de ejemplo no representan pagos confirmados.
 
 React/TypeScript/Vite en el navegador, API Node y PostgreSQL administrado por Supabase. La API guarda los datos directamente en Supabase. SQLite está disponible para desarrollo local de transición y pruebas; no es un paso intermedio ni se sincroniza automáticamente con Supabase.
+
+## Contenido
+
+- [Capacidades](#capacidades)
+- [Requisitos](#requisitos)
+- [Instalación en Windows](#instalación-en-windows--powershell)
+- [Configurar Supabase](#configurar-supabase)
+- [Iniciar en desarrollo](#iniciar-en-desarrollo--windows)
+- [Desplegar con Docker Compose](#desplegar-con-docker-compose--windows)
+- [Pruebas](#pruebas)
+- [Módulos, rutas y datos](#módulos-rutas-y-datos)
+- [Integraciones](#integraciones)
+- [Arquitectura y documentación](#arquitectura-y-documentación)
+
+## Capacidades
+
+- **Cuenta y comercios:** acceso con cuenta personal, selección de espacios y membresías con roles por comercio.
+- **Cobros y movimientos:** creación y seguimiento de solicitudes, saldos e historial. Los instrumentos de pago dependen de la configuración del proveedor PEY.
+- **Compartición y pedidos:** enlaces de cobro para compartir mediante WhatsApp y flujos de pedidos con chat interno.
+- **Guardián:** evalúa importes y frecuencia de solicitudes, solicita confirmación o detiene la creación según las reglas del comercio, y permite revisar observaciones y verificar enlaces y QR CoDi. Sus resultados apoyan la revisión y no garantizan la ausencia de fraude. Consulta la [especificación de Guardián](src/features/fraud-shield/SPEC.md).
+- **Calendario y analítica:** citas, recursos e indicadores derivados de los datos autorizados.
+
+Las operaciones privadas se autorizan en la API. Consulta las especificaciones de cada módulo en `src/features/<módulo>/SPEC.md` para sus reglas y limitaciones.
 
 ## Requisitos
 
@@ -20,6 +51,8 @@ Todos los comandos siguientes se ejecutan desde **`peysec`**, la carpeta que con
 
 Instala Node y abre una terminal nueva. Para usar contenedores, instala [Docker Desktop para Windows](https://docs.docker.com/desktop/setup/install/windows-install/), configura el motor WSL 2 para contenedores Linux y mantén Docker Desktop iniciado.
 
+La [guía de instalación de Windows](install_windows.md) describe el procedimiento paso a paso y los errores habituales de PowerShell.
+
 ```powershell
 Set-Location 'C:\ruta\al\proyecto\peysec'
 node --version
@@ -32,22 +65,6 @@ notepad .env
 ```
 
 Si PowerShell bloquea `npm.ps1`, utiliza `npm.cmd` y `npx.cmd` en lugar de `npm` y `npx`. Conserva tu `.env` actual si ya tiene la conexión configurada. Continúa con [Configurar Supabase](#configurar-supabase).
-
-## Instalación en Linux — Bash
-
-Instala Node 24.x siguiendo sus instrucciones oficiales. Para contenedores, instala [Docker Engine para tu distribución](https://docs.docker.com/engine/install/) y el [plugin Docker Compose](https://docs.docker.com/compose/install/linux/). El servicio Docker debe estar iniciado y tu usuario debe tener permiso para usarlo; si tu instalación requiere `sudo`, antepón `sudo` a los comandos Docker de esta guía.
-
-```bash
-cd /ruta/al/proyecto/peysec
-node --version
-npm --version
-npm ci --ignore-scripts
-if [ ! -f .env ]; then
-    cp .env.example .env
-fi
-```
-
-Edita `.env` con tu editor y continúa con la configuración de Supabase. Al trasladar el proyecto desde Windows, instala las dependencias con `npm ci`; cada sistema debe generar su propio `node_modules`.
 
 ## Configurar Supabase
 
@@ -100,11 +117,11 @@ Si aparece un error de cadena de certificados, obtén la CA de Supabase desde la
 PGSSL_CA_FILE=.data/prod-ca-2021.crt
 ```
 
-Al cambiar de Windows a Linux, copia también el certificado y ajusta cualquier ruta absoluta. La conexión remota verifica certificado y nombre del servidor; no desactives TLS para resolver errores. En Docker debes montar el certificado con el archivo Compose adicional descrito más abajo.
+El código actual usa TLS para conexiones remotas y verifica el certificado cuando se configura `PGSSL_CA_FILE`; sin esa variable desactiva la verificación del certificado. En Docker debes montar el certificado con el archivo Compose adicional descrito más abajo.
 
-## Iniciar en desarrollo — Windows y Linux
+## Iniciar en desarrollo — Windows
 
-Una vez completado `.env`, el comando es igual en ambos sistemas:
+Una vez completado `.env`, ejecuta:
 
 ```sh
 npm run dev
@@ -119,16 +136,11 @@ Comprobar la conexión mediante el proxy web:
 Invoke-RestMethod -Uri 'http://127.0.0.1:5173/api/health'
 ```
 
-```bash
-# Linux / Bash
-curl --fail http://127.0.0.1:5173/api/health
-```
-
 El estado correcto devuelve `ready: true`. Si PostgreSQL falla, la aplicación detiene la operación; no cambia automáticamente a SQLite. Sin `DATABASE_URL`, solo el entorno local puede utilizar SQLite de transición, separado de Supabase.
 
 Para compilar, ejecuta `npm run build`. `npm run start:api` inicia solo la API y `npm run preview` sirve el compilado en `4173`: requiere la API iniciada con `APP_ORIGIN=http://127.0.0.1:4173`. Para despliegue HTTPS utiliza Compose.
 
-## Desplegar con Docker Compose — Windows y Linux
+## Desplegar con Docker Compose — Windows
 
 ### Archivos y servicios
 
@@ -143,12 +155,14 @@ Para compilar, ejecuta `npm run build`. `npm run start:api` inicia solo la API y
 
 Compose utiliza la base remota de Supabase; no crea otro contenedor PostgreSQL. La API no publica el puerto `3001` al host y recibe solo la conexión de ejecución. El frontend compilado accede a `/api` mediante Caddy.
 
+Para habilitar PEY, configura en `.env` las variables `PEY_API_KEY`, `PEY_WEBHOOK_SECRET` y, cuando corresponda, `PEY_BANK_ACCOUNT_ID` y `PEY_BASE_URL`. Compose las entrega únicamente a la API. Las opciones `PEY_TEST_AMOUNT`, `PEY_TEST_CREDIT_MODE` y `PEY_ALLOW_TEST_AMOUNT` controlan las pruebas según la [especificación de pagos](src/features/payments/SPEC.md).
+
 ### Preparar el despliegue
 
-1. Comprueba que Docker está funcionando. En Windows, inicia Docker Desktop con contenedores Linux. En Linux, inicia Docker Engine según tu distribución.
+1. Comprueba que Docker está funcionando. En Windows, inicia Docker Desktop con contenedores Linux.
 2. Configura en `.env` `DATABASE_URL` y `APP_DOMAIN=cobros.tudominio.com`. Utiliza tu dominio real, con DNS apuntando al servidor y acceso entrante a 80/443. Compose construye `APP_ORIGIN` como `https://` seguido del dominio y activa cookies seguras.
-3. Si necesitas CA, configura `PGSSL_CA_FILE` con la ruta del certificado **en el host**. El montaje lo presenta dentro del contenedor en `/run/certs/supabase.crt`; no pongas esa ruta interna como origen del archivo en el host. En Linux debe ser legible por el usuario del contenedor.
-4. Verifica los comandos, iguales en PowerShell y Bash:
+3. Si necesitas CA, configura `PGSSL_CA_FILE` con la ruta del certificado **en el host**. El montaje lo presenta dentro del contenedor en `/run/certs/supabase.crt`; no pongas esa ruta interna como origen del archivo en el host.
+4. Verifica los comandos en PowerShell:
 
 ```sh
 docker version
@@ -195,7 +209,7 @@ Las actualizaciones de esquema se ejecutan por separado con `npm run db:migrate`
 
 `APP_DOMAIN=localhost` sirve para una comprobación HTTPS local, pero requiere confiar explícitamente en la CA local de Caddy. Para acceso público utiliza tu dominio real.
 
-**Estado de verificación — 2 de diciembre de 2026:** conexión local a Supabase comprobada y configuración Compose base/con CA validada usando un dominio temporal. El build y arranque real de contenedores siguen pendientes porque el motor Docker no estaba iniciado. Las instrucciones Linux no se han ejecutado en un host Linux durante esta revisión.
+**Estado de verificación — 2 de diciembre de 2026:** conexión local a Supabase comprobada y configuración Compose base/con CA validada usando un dominio temporal. El build y arranque real de contenedores siguen pendientes porque el motor Docker no estaba iniciado.
 
 ## Comprobaciones y problemas habituales
 
@@ -226,12 +240,6 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-```bash
-# Linux / Bash; instala también las bibliotecas del sistema para Chromium
-npx playwright install --with-deps chromium
-npm run test:e2e
-```
-
 Las pruebas de navegador usan puertos `5183`/`3011` y SQLite independiente en `.cache`; no usan los datos de la aplicación. Después puedes volver a iniciar `npm run dev`. Estas pruebas no certifican un despliegue Docker ni integraciones bancarias.
 
 ## Módulos, rutas y datos
@@ -250,14 +258,26 @@ Guardián comprueba enlaces propios y reglas locales; propietario/administrador 
 
 El comprador autenticado puede solicitar un cobro desde el enlace de un comercio y consultarlo en su cuenta. Una solicitud anónima no se atribuye después por coincidencia de nombre, teléfono o correo. La consulta entre navegadores requiere acceder al mismo servidor. Las antiguas claves `paysafe:v2:` del navegador se conservan sin utilizarse ni reasignarse a nuevos usuarios.
 
-## Integraciones pendientes
+## Integraciones
 
-PEY/CoDi y WhatsApp Business siguen pendientes de conexión: no se procesan pagos bancarios ni se envían mensajes automáticamente. WhatsApp abre enlaces para compartir manualmente; el QR abre una página web de solicitud. Guardián y la cuenta receptora configurada no constituyen verificación bancaria.
+La integración PEY implementa emisión de instrumentos CoDi y enlaces de pago, recepción de webhooks y conciliación. Requiere configuración del servidor y acceso al proveedor; sin `PEY_API_KEY` la emisión se rechaza. Su configuración no acredita que se haya realizado o confirmado un pago. Consulta la [especificación de pagos](src/features/payments/SPEC.md).
+
+WhatsApp abre enlaces para compartir manualmente y no envía mensajes en segundo plano. Los QR de solicitud pueden abrir una página web; los instrumentos CoDi son emitidos por PEY. Guardián y la cuenta receptora configurada no constituyen verificación bancaria.
 
 La verificación de correo, recuperación de contraseña, sincronización externa de calendario y recordatorios requieren sus proveedores. Las invitaciones al equipo se comparten manualmente mediante un enlace de un uso para la cuenta destinataria. Varias instancias de la API requieren revisar límites compartidos y operación antes de desplegarse.
 
 ## Arquitectura y documentación
 
 Cada módulo VSA mantiene su `SPEC.md` junto al código y posee sus reglas y datos. La composición conecta contratos públicos; la API autoriza identidad, comercio y acción. Los cambios de comportamiento actualizan código y specs conforme a [AGENTS.md](AGENTS.md).
+
+| Ubicación | Contenido |
+| --- | --- |
+| `src/features/` | Módulos de negocio, contratos y especificaciones |
+| `src/app/` | Composición de la aplicación y servidor |
+| `src/platform/` | Servicios técnicos compartidos |
+| `src/ui/` | Componentes de interfaz compartidos |
+| `tests/` | Pruebas automatizadas |
+| `supabase/migrations/` | Migraciones versionadas de PostgreSQL |
+| `docs/` | Documentación de producto, arquitectura y operación |
 
 Consulta [producto](docs/PROJECT_SPEC.md), [arquitectura](docs/ARCHITECTURE.md), [flujos](docs/UX_FLOWS.md), [decisiones](docs/DECISIONS.md), [plan](docs/IMPLEMENTATION_PLAN.md), [instrucciones de implementación](docs/IMPLEMENTATION_PROMPT.md), [controles VSA](docs/ARCHITECTURE_CHECKS.md) y [migración y despliegue](docs/SUPABASE_DEPLOYMENT.md).

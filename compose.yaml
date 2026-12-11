@@ -14,6 +14,13 @@ services:
       API_HOST: 0.0.0.0
       API_PORT: "3001"
       TRUST_PROXY: "1"
+      PEY_API_KEY: ${PEY_API_KEY:-}
+      PEY_WEBHOOK_SECRET: ${PEY_WEBHOOK_SECRET:-}
+      PEY_BASE_URL: ${PEY_BASE_URL:-https://api.pey.mx}
+      PEY_BANK_ACCOUNT_ID: ${PEY_BANK_ACCOUNT_ID:-}
+      PEY_TEST_AMOUNT: ${PEY_TEST_AMOUNT:-}
+      PEY_TEST_CREDIT_MODE: ${PEY_TEST_CREDIT_MODE:-requested}
+      PEY_ALLOW_TEST_AMOUNT: ${PEY_ALLOW_TEST_AMOUNT:-0}
     expose: ["3001"]
     read_only: true
     tmpfs: ["/tmp"]
