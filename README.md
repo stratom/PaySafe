@@ -12,6 +12,8 @@ El acceso de demostración permite explorar comercios, solicitudes y citas de ej
 
 React/TypeScript/Vite en el navegador, API Node y PostgreSQL administrado por Supabase. La API guarda los datos directamente en Supabase. SQLite está disponible para desarrollo local de transición y pruebas; no es un paso intermedio ni se sincroniza automáticamente con Supabase.
 
+https://github.com/user-attachments/assets/4ef6c874-f207-4acd-921e-d1b8ac826940
+
 ## Contenido
 
 - [Capacidades](#capacidades)
