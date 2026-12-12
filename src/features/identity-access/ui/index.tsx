@@ -46,15 +46,6 @@ export function SpacesPage() {
       </div>
       {error && !create && <div className="form-error" role="alert">{error}</div>}
       <div className="lobby-choices">
-        <section className="lobby-account" aria-labelledby="lobby-account-title">
-          <div className="lobby-section-heading"><h2 id="lobby-account-title">Para ti</h2></div>
-          <Link className="card lobby-card lobby-account-card" to="/account" aria-label="Entrar a mi cuenta">
-            <div className="lobby-card-top"><span className="lobby-card-icon tone-pink"><UserRound size={23} /></span><ArrowUpRight size={18} /></div>
-            <h3>Mi cuenta</h3>
-            <p>Consulta tus pagos, solicitudes y actividad.</p>
-            <span className="lobby-card-action">Entrar a mi cuenta <ArrowRight size={16} /></span>
-          </Link>
-        </section>
         <section className="lobby-businesses" aria-labelledby="lobby-business-title">
           <div className="lobby-section-heading">
             <h2 id="lobby-business-title">Mis comercios <span className="counter">{session.merchants.length}</span></h2>
@@ -79,6 +70,15 @@ export function SpacesPage() {
               <span className="lobby-card-action">Agregar comercio <ArrowRight size={16} /></span>
             </button>}
           </div>
+        </section>
+        <section className="lobby-account" aria-labelledby="lobby-account-title">
+          <div className="lobby-section-heading"><h2 id="lobby-account-title">Para ti</h2></div>
+          <Link className="card lobby-card lobby-account-card" to="/account" aria-label="Entrar a mi cuenta">
+            <div className="lobby-card-top"><span className="lobby-card-icon tone-pink"><UserRound size={23} /></span><ArrowUpRight size={18} /></div>
+            <h3>Mi cuenta</h3>
+            <p>Consulta tus pagos, solicitudes y actividad.</p>
+            <span className="lobby-card-action">Entrar a mi cuenta <ArrowRight size={16} /></span>
+          </Link>
         </section>
       </div>
       <p className="lobby-hint"><ArrowLeftRight size={16} aria-hidden="true" />Puedes cambiar de cuenta o comercio cuando lo necesites.</p>
